@@ -153,13 +153,13 @@ class NinaKeepCard extends Base {
     q("input.quick").addEventListener("keydown", (e) => {
       const text = e.target.value.trim();
       if (e.key !== "Enter" || !text) return;
-      e.target.value = "";
+      e.target.value = ""; this.all(); // her host answers with all of them
       send("note_add", { text }).catch(() => this.say("the note could not be kept"));
     });
     q(".list").addEventListener("click", (e) => {
       const b = e.target.closest?.(".remove"), it = b?.closest(".item");
       if (!it) return;
-      it.remove();
+      it.remove(); this.all();
       send("note_remove", { id: it.dataset.id }).catch(() => this.say("the note could not be removed"));
     });
   }
@@ -175,6 +175,7 @@ class NinaKeepCard extends Base {
     send("notes_read", { words }).catch(() => this.say("her notes could not be read"));
   }
   say(text) { this.root.querySelector(".list").innerHTML = `<div class="empty">${esc(text)}</div>`; }
+  all() { this.words = ""; const f = this.root.querySelector(".head input[type=search]"); if (f) f.value = ""; }
   take(e) {
     if (e.error) { this.say(e.error); return; }
     const its = e.items || [];
