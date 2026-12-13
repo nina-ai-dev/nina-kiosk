@@ -13,6 +13,12 @@
 //     stop. No host plugin, or its supervision off: no row.
 //
 // With neither a room nor the machine it is not shown (a deployment with no home and no supervised machine).
+//
+// A room's block, opened large, is a thing to touch (nina-live docs/design/card-gestures.md step 4): a "nina-gesture"
+// event (bubbles, composed) {card: "sensors", kind: "touch", item: {skill: "home", class: "place", id: <the room's
+// name in her home's model, the word her home's lines use>}}; her page sends it on (/api/do gesture), her rules decide
+// whether she tells of it. A room with no reading now is not touchable (her host reads nothing of it: core.ReadPlace).
+// The machine is not a place: its block is not either.
 import "./nina-cards.js";
 const { Base, api, stream } = window.Nina;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -32,6 +38,12 @@ export function machine(st) {
   if (!st || !st.supervise || typeof st.celsius !== "number") return null;
   const level = st.stopping || (st.stop != null && st.celsius >= st.stop) ? 2 : st.over || (st.limit != null && st.celsius >= st.limit) ? 1 : 0;
   return { celsius: st.celsius, limit: st.limit, stop: st.stop, zone: st.zone || "", level };
+}
+
+// place: a room's item, as a touch names it; null when there is nothing of it to read (no reading now)
+export function place(r) {
+  if (!r?.name || (r.temperature == null && r.humidity == null && !r.ventilation)) return null;
+  return { skill: "home", class: "place", id: r.name };
 }
 
 // folded: the card's one line (HTML): the machine first when it warns, the rooms, then the machine when it is fine
@@ -58,6 +70,7 @@ class NinaSensorsCard extends Base {
       .room .hd { display: flex; align-items: baseline; gap: 10px; } .room .hd b { font-weight: 600; text-transform: capitalize; flex: 1; }
       .room .hd .t { font-size: 1.5em; font-weight: 300; } .room .hd .h { opacity: .8; }
       .room .v { opacity: .85; font-size: .9em; margin-top: 2px; }
+      .room.touch { cursor: pointer; } .room.touched { box-shadow: inset 0 0 0 2px #d97757; }
       .room.warn { background: rgba(190,120,20,.55); } .room.stop { background: rgba(180,30,20,.8); box-shadow: inset 0 0 0 2px #ff8a7a; }
       .room.stop .hd .t { font-weight: 600; }
       .sub b.warn, .sub b.warn b { color: #f5c26b; } .sub b.stop, .sub b.stop b { color: #ff8a7a; }
@@ -69,6 +82,8 @@ class NinaSensorsCard extends Base {
     const el = this.frame("weather", 2, "mdi:thermometer", this.c.title || "Sensors",
       this.c.expanded ? "your home's rooms, and the machine she runs on" : "temperature and humidity");
     el.innerHTML = `<div class="rooms"></div>`;
+    el.querySelector(".rooms").addEventListener("click", (e) => { const b = e.target.closest?.(".room.touch"); if (b) this.touch(b); });
+    el.querySelector(".rooms").addEventListener("keydown", (e) => { const b = e.target.closest?.(".room.touch"); if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); this.touch(b); } });
     this.rooms = null; // her rooms' items (null: her panel has not said yet)
     this.host = null; // the host plugin's last state
   }
@@ -86,6 +101,13 @@ class NinaSensorsCard extends Base {
     // the machine's state, once (no host plugin: an error, and no row)
     api("/api/do", { action: "plugin_call", arg: JSON.stringify({ plugin: "host", path: "/ui/state", body: {} }) }).catch(() => {});
     this.draw();
+  }
+  // touch: a pointing at a room, sent as its item (the reference only); marked until another is touched
+  touch(b) {
+    this.touched = b.dataset.place;
+    this.root.querySelectorAll(".room.touch").forEach((x) => x.classList.toggle("touched", x === b));
+    this.dispatchEvent(new CustomEvent("nina-gesture", { bubbles: true, composed: true,
+      detail: { card: "sensors", kind: "touch", item: { skill: "home", class: "place", id: b.dataset.place } } }));
   }
   view(lines) {
     const l = (lines || []).find((x) => x.key === ROOMS);
@@ -113,10 +135,13 @@ class NinaSensorsCard extends Base {
         m.limit != null ? `warns at ${m.limit} °C` : "", m.stop != null ? `stops at ${m.stop} °C` : "", m.zone].filter(Boolean).join(" · ")));
     if (mBlock && m.level > 0) box.append(mBlock); // a warning first
     for (const r of rooms) {
+      const it = place(r);
       const t = r.temperature != null ? `<span class="t">${r.temperature.toFixed(1)}°</span>` : r.thermometer ? `<span class="t">–</span>` : "";
       const h = r.humidity != null ? `<span class="h">${Math.round(r.humidity)} %</span>` : "";
       const v = vent(r);
-      box.append(block("", r.name, t, h, v ? esc(v.replace("🌀 ", "🌀 ventilation ")) : ""));
+      const b = block("", r.name, t, h, v ? esc(v.replace("🌀 ", "🌀 ventilation ")) : "");
+      if (it) { b.classList.add("touch"); b.dataset.place = it.id; b.setAttribute("role", "button"); b.tabIndex = 0; if (it.id === this.touched) b.classList.add("touched"); }
+      box.append(b);
     }
     if (mBlock && m.level === 0) box.append(mBlock);
     if (!box.children.length) box.innerHTML = `<div class="note">no sensor yet: a plugin that brings your home's thermometers or ventilation (her Settings: Plugins), a room for each</div>`;
