@@ -405,6 +405,17 @@ class NinaCard extends HTMLElement {
           const { expand, card } = await EXPAND;
           expand(card("nina-people-card", { expanded: true }));
         });
+        // a touch on a thing on any of her cards (a "nina-gesture" event: {item: {skill, class, id, part}}, the reference
+        // only) goes to her panel's gesture action: her host reads the item again and puts it before them, in silence
+        // (nina-live app/gesture.go). Once per page, whichever of her cards is on it.
+        if (!document.__ninaGestures) {
+          document.__ninaGestures = true;
+          document.addEventListener("nina-gesture", (ev) => {
+            const item = ev.detail?.item;
+            if (!item?.skill || !item?.class || !item?.id) return;
+            this.api("/api/do", { action: "gesture", arg: JSON.stringify({ item }) }).catch(() => {});
+          });
+        }
       }
       { // Nina Pocket's QR code: not in her app itself (it is the app)
         const b = this.root.querySelector("button.getapp");
