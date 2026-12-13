@@ -36,7 +36,6 @@ export const item = (e, part) => ({ skill: "contacts", class: e.class, id: e.id,
 class NinaPeopleCard extends Base {
   get css() {
     return `
-      .find { width: 100%; box-sizing: border-box; margin: 4px 0 8px; }
       .people { display: flex; flex-direction: column; gap: 6px; }
       .who { background: rgba(0,0,0,.35); border-radius: 12px; padding: 6px 10px; }
       .who > b { display: block; font-weight: 600; margin-bottom: 2px; }
@@ -50,9 +49,10 @@ class NinaPeopleCard extends Base {
   setConfig(c) {
     this.c = c || {};
     if (this.root) return;
-    const el = this.frame("agenda", 2, "mdi:account-multiple", this.c.title || "People", "your contacts, and her chats' people");
-    el.innerHTML = `<input class="find" type="search" placeholder="Find a name" aria-label="Find a name">
-      <div class="note unread" hidden></div><div class="list"><div class="empty">…</div></div>
+    const el = this.frame("agenda", 2, "mdi:account-multiple", "", "");
+    // the one head of her panels (nina-live docs/design/google-panels.md): its search, ↗ Google's contacts, ×
+    window.Nina.ui.panelHead(this, { label: "People", title: this.c.title || "People", search: "Find a name", open: "https://contacts.google.com/" }).classList.add("find");
+    el.innerHTML = `<div class="note unread" hidden></div><div class="list"><div class="empty">…</div></div>
       <div class="one" hidden><button class="ghost back">← People</button><div class="who one-who"></div><div class="addr"></div><div class="note said" hidden></div></div>`;
     const q = (s) => this.root.querySelector(s);
     this.words = "";

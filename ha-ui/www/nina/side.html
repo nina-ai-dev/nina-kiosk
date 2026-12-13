@@ -124,10 +124,25 @@
       // and the machine she runs on when supervised (the maintainer, 2026-12-08: "card should be from Nina"); it shows
       // itself only when it has one of them. Where the tuya plugin's Sensors card was (an older tuya plugin's: not twice)
       home.cards.push(["nina-sensors-card", {}]);
+      // her Agenda card's facilities, as Google's side panel in her look (nina-live docs/design/google-panels.md; the
+      // maintainer, 2026-12-13: in the cards she has): her calendar (Google's embed) and tasks where a plugin provides
+      // the agenda, her notes (Keep: her memory) always
+      const agendaButtons = [
+        provided("agenda") && { name: "calendar", title: "Calendar: her calendar, a week", icon: "mdi:calendar-month", card: ["nina-calendar-card", {}] },
+        provided("agenda") && { name: "tasks", title: "Tasks: add, tick", icon: "mdi:checkbox-marked-circle-outline", card: ["nina-tasks-card", {}] },
+        { name: "keep", title: "Keep: her notes, what she recalls", icon: "mdi:lightbulb-outline", card: ["nina-keep-card", {}] }].filter(Boolean);
+      const cardsOf = (cs) => cs.flatMap((x) => x[0] === "row" ? cardsOf(x[1]) : [x]);
+      for (const [tag, conf] of cardsOf([...home.cards, ...CORE_TAIL.flatMap((p) => p.cards)]))
+        if (tag === "nina-domain-card" && conf.scene === "agenda") conf.buttons = agendaButtons;
       const mine = (x) => ours(x) || x[0] === "nina-tuya-card" // an older tuya plugin's Sensors card on Home: hers is
         || (media.length && (x[0] === "nina-media-card" || (x[0] === "row" && x[1].every(([t]) => t === "nina-media-card")))); // an older plugin's media row
+      // her Communication card's facilities (the maintainer, 2026-12-13: "the communication card can take addresses and
+      // opening the mail externally"): her People panel where a plugin provides contacts, Gmail in its own window
+      const commButtons = [
+        provided("contacts") && { name: "people", title: "People: your contacts", icon: "mdi:account-multiple", card: ["nina-people-card", {}], module: "nina-people-card.js" },
+        provided("mail") && { name: "mail", title: "Mail: Gmail, in its own window", icon: "mdi:email-outline", href: "https://mail.google.com/" }].filter(Boolean);
       if (provided("messaging")) theirs.push({ path: "communication", title: "Communication", icon: "mdi:message-text", cards: [
-        ["nina-chat-card", { all: true, copy: true, lines: 30, title: "Communication", height: "584px" }]] });
+        ["nina-chat-card", { all: true, copy: true, lines: 30, title: "Communication", height: "584px", buttons: commButtons }]] });
       const herPages = ["music", "agenda", ...(provided("messaging") ? ["communication"] : [])];
       for (const p of told) {
         const c = p.cards || {};

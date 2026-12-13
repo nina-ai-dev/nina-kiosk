@@ -903,6 +903,7 @@ class NinaChatCard extends HTMLElement {
         <label class="sw"><input type="checkbox"><span class="swl">Nina answering</span></label></div>
       <div class="content"><div class="msgs"><div class="empty">…</div></div></div></div></ha-card>`);
     if (this.c.height) this.root.querySelector("ha-card").style.minHeight = this.c.height;
+    ui.headButtons(this.root.querySelector(".head"), this.c.buttons); // its facilities: People, Mail outside (nina-live docs/design/google-panels.md)
     if (!this.c.copy) this.root.querySelector("ha-card").addEventListener("click", () => this.open()); // a copying page stays as it is
     this.root.querySelector(".msgs").addEventListener("click", (e) => { const b = e.target.closest?.(".cp"); if (b) { e.stopPropagation(); this.copyOut(b); } });
     // her answering switch (the maintainer, 2026-12-09): on, she answers direct messages and, in her groups, what names

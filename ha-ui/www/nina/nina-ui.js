@@ -12,6 +12,11 @@
 //                          ha-card, the scene's frames, the head, and returns .content; this.scene(name, frames) plays one;
 //                          its icon's tap: this.open() (the card large; a card may override it)
 //   expand(tag, conf)      a card opened large over her page (nina-expand.js), as a tap on a card's icon does
+//   headButtons(head, bs)  a card's facilities in its head (nina-live docs/design/google-panels.md): each {name, title,
+//                          icon, card: [tag, conf], module} a button.NAME opening that panel large, or {…, href} an a.NAME
+//                          to Google's app in its own window
+//   panelHead(card, o)     a panel's one head, in Base's frame: {label, title, search, open}: the small capital label
+//                          over the title, its search, ↗ (a.open, its app in its own window), × (button.close); → the search
 //   ASSETS                 her www's path (scenes/, icons)
 
 // SCROLL: her thin scrollbar, on everything that overflows (the weather graph's, the user 2026-12-02; every card's from
@@ -95,7 +100,18 @@ export const CSS = `${SCROLL()}
   .head > button.switch { margin-left: auto; }
   .warn { color: #f0b08a; } /* a caution in her words: what leaves the device, what costs */
   [hidden] { display: none !important; } /* hidden whatever its display (a flex label, a row) */
-  .empty { color: rgba(255,255,255,.7); padding: 12px 0; }`;
+  .empty { color: rgba(255,255,255,.7); padding: 12px 0; }
+  /* a card's facilities in its head (headButtons) */
+  .head .hbs { display: flex; gap: 6px; margin-left: auto; } .head .hbs:empty { display: none; }
+  .head .hb { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 0;
+              background: rgba(0,0,0,.42); color: #fff; cursor: pointer; --mdc-icon-size: 18px; text-decoration: none; }
+  .head .hb:hover { background: #d97757; }
+  /* a panel's one head (panelHead) */
+  .head .label { font-size: .68em; letter-spacing: .09em; text-transform: uppercase; opacity: .7; }
+  .head.panel > div:nth-child(2) { flex: 1; min-width: 0; }
+  .head.panel input[type=search] { flex: 0 1 180px; padding: 5px 10px; }
+  .head a.open, .head button.close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+    border-radius: 50%; background: rgba(0,0,0,.4); color: #fff; text-decoration: none; font-size: 15px; line-height: 1; }`;
 
 // the catalog: each element by its name (its selector), what it is for, and its markup (catalog.html draws each)
 export const CATALOG = [
@@ -163,6 +179,54 @@ export function mount(host, html) {
 export async function expand(tag, conf, opts) {
   const x = await EXPAND;
   return x.expand(typeof tag === "string" ? x.card(tag, conf) : tag, opts);
+}
+
+const escAttr = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// headButtons: a card's facilities in its head (before its last controls): her panels opened large, Google's apps outside
+export function headButtons(head, buttons) {
+  if (!head || !(buttons || []).length) return;
+  let box = head.querySelector(".hbs");
+  if (!box) { box = document.createElement("span"); box.className = "hbs"; head.append(box); }
+  for (const b of buttons) {
+    const name = String(b.name || "").replace(/[^a-z0-9-]/g, ""), x = document.createElement(b.href ? "a" : "button");
+    x.className = `hb ${name}`; x.title = b.title || name; x.setAttribute("aria-label", x.title);
+    x.innerHTML = `<ha-icon icon="${escAttr(b.icon || "mdi:open-in-new")}"></ha-icon>`;
+    if (b.href) { x.href = b.href; x.target = "_blank"; x.rel = "noopener"; x.addEventListener("click", (e) => e.stopPropagation()); }
+    else {
+      x.type = "button";
+      x.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await import(new URL(b.module || "nina-panels.js", import.meta.url));
+        const [tag, conf] = b.card;
+        expand(tag, { ...(conf || {}), expanded: true });
+      });
+    }
+    box.append(x);
+  }
+}
+
+// panelHead: a panel's one head in Base's frame (the label over the title, its search, ↗, ×); returns its search field
+export function panelHead(card, { label, title, search, open }) {
+  const r = card.root, t = r.querySelector(".title"), h = r.querySelector(".head");
+  h.classList.add("panel");
+  t.insertAdjacentHTML("beforebegin", `<div class="label">${escAttr(label)}</div>`);
+  t.textContent = title;
+  r.querySelector(".sub")?.remove();
+  if (search) h.insertAdjacentHTML("beforeend", `<input type="search" placeholder="${escAttr(search)}" aria-label="${escAttr(search)}">`);
+  if (open) h.insertAdjacentHTML("beforeend", `<a class="open" href="${escAttr(open)}" target="_blank" rel="noopener" title="Open in Google, in its own window" aria-label="Open in Google">↗</a>`);
+  h.insertAdjacentHTML("beforeend", `<button class="close" type="button" title="Close" aria-label="Close">×</button>`);
+  h.querySelector("button.close").addEventListener("click", () => closeLarge(card));
+  return h.querySelector("input[type=search]");
+}
+
+// closeLarge: the card opened large (nina-expand) closed as its ✕ does; a card on a page: nothing to close
+function closeLarge(card) {
+  let n = card;
+  while (n && n.id !== "nina-expand") n = n.parentNode || n.host;
+  if (!n) return;
+  n.querySelector(".bar button:last-child")?.click();
+  setTimeout(() => n.isConnected && n.remove(), 400);
 }
 
 // Base: a card in her frame (her own cards and her plugins'): a scene's frames (the first, a pause, the next), a head

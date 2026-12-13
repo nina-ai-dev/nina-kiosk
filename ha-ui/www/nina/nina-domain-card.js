@@ -26,9 +26,12 @@
 //                            # user, 2026-12-05); opened large (a tap on its icon or title) it has its lines and stations
 //   collapsible: true        # a glyph in its corner folds the card to its head and controls, and opens it again (a
 //                            # touch screen: the Radio card on Home, the user, 2026-12-04); remembered on this screen
+//   buttons: [{name: tasks, title: Tasks, icon: mdi:…, card: [nina-tasks-card, {}]}, {name: mail, …, href: https://…}]
+//                            # her own screens: buttons in its head, each opening one of her panels large (nina-panels.js:
+//                            # nina-live docs/design/google-panels.md), or a link in its own window; button.NAME / a.NAME
 //   expand_inside: [nina-weather-card, {}]  # her own screens: the card opened large holds this card of hers instead of
 //                            # the lines (the user, 2026-12-02: the weather's tap opens the same graph as its tab, in this frame)
-import { Base, expand } from "./nina-ui.js";
+import { Base, expand, headButtons } from "./nina-ui.js";
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
 const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
@@ -207,6 +210,9 @@ class NinaDomainCard extends Base {
     const el = this.frame(null, 0, this.c.icon || "mdi:home", "", ""); // its scene's frames: its own (SCENES, below)
     this.root.querySelector(".icon").insertAdjacentHTML("beforeend", `<span class="badge"></span>`);
     this.root.querySelector(".head").insertAdjacentHTML("beforeend", `<button class="fold" type="button"></button>`);
+    if (!this.c.compact) headButtons(this.root.querySelector(".head"), this.c.buttons); // its facilities (a compact card's head is its icon: they are on it opened large)
+    const hb = this.root.querySelector(".head .hbs:last-child"); // before its fold
+    if (hb) hb.after(this.root.querySelector(".head .fold"));
     el.innerHTML = `<div class="caption"></div><div class="swatches"></div><div class="inner"></div>`;
     const card = this.root.querySelector("ha-card");
     if (this.c.height) card.style.minHeight = this.c.height;
