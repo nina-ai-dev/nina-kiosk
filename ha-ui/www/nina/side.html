@@ -64,7 +64,7 @@
     import "./nina-sensors-card.js";
     const q = new URLSearchParams(location.search);
     const playlist = q.get("playlist") || "PLSh0S6uPqqgA"; // the Claudia videos, as on her Home Assistant screen
-    const AGENDA = "^(calendar|list|todo)", WEATHER = "^weather", MUSIC = "^media_player", TIMERS = "^timer", ROUTINES = "^routines\\.";
+    const AGENDA = "^(calendar|list|todo|plugin:google_(calendar|tasks)$)", WEATHER = "^weather", MUSIC = "^media_player", TIMERS = "^timer", ROUTINES = "^routines\\.";
     const D = (c) => ["nina-domain-card", c];
     // the pages: the dashboard's views (dashboards/nina.yaml), each card's Home Assistant card replaced by her lines
     // her own pages (the persona's, every deployment's), and the plugins' (docs/design/plugin-cards.md: each plugin's
