@@ -947,6 +947,13 @@ class NinaCard extends HTMLElement {
     this.root.querySelector(".stage").hidden = true;
     this.guestDock();
   }
+  // lowMemory: the device runs low (Nina Pocket's "nina-low-memory"): a video nobody watches or hears is closed, its
+  // player's page with it (some 75 MB on the Fire 7); when Android is about to close apps, also one docked or behind a
+  // dark screen. The one being watched stays.
+  lowMemory(critical) {
+    const st = this.stg;
+    if (st?.what === "videos" && (!st.playing || (critical && (st.min || document.hidden)))) this.stageEnd();
+  }
   stageEnd(quiet) { // closed: the player gone, nothing left running
     const st = this.stg; if (!st) return;
     if (st.full) this.stageFull(false);

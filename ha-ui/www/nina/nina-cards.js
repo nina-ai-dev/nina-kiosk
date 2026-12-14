@@ -571,6 +571,8 @@ const Stage = window.__ninaStage ||= {
   listen(panel) {
     if (this.panel) return;
     this.panel = panel;
+    // the device runs low on memory (Nina Pocket): a video not playing, or behind a dark screen when it is critical, is closed
+    addEventListener("nina-low-memory", (e) => { if (this.what === "videos" && (!this.playing || (e.detail === "critical" && document.hidden))) this.close(true); });
     const s = stageStream(panel);
     s.addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
