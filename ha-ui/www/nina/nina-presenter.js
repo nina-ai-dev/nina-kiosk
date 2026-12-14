@@ -133,6 +133,28 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     s.stg = sc.stg ? { ...sc.stg, playing: false, still: true } : null;
     this.cards.forEach((c) => c.c?.shared && c.restore?.());
   },
+  // show: a glyph tapped (her card's dock), the one rule for every thing her screen shows, whatever it is (the user,
+  // 2026-12-14: "the explain badge is not reactive", the news one sometimes): a tap is always seen.
+  //   its card open over her face        it docks to its glyph (the tap that opened it closes it)
+  //   beside her pages, a page shows it  that page up, home too, its card there pointed at; a card over her face docks
+  //   else (upright, no page of it)      its card over her face
+  // The view draws (view.guestOver(key): the card over her face; view.overOpen(): which one is; view.guestMin());
+  // her shell brings the page (openPage: what shows it, or nothing when nothing of it is there). Returns what was
+  // done: "dock", "page", "card", or "gone" (its thing over: its glyph goes).
+  show(key, view) {
+    const s = this.screen, g = s.guests?.[key], shell = window.__ninaShell;
+    if (key === "stage") { view.guestOver(key); return "card"; }
+    if (!g) { view.guestDock(); return "gone"; }
+    if (view.overOpen() === key) { view.guestMin(); return "dock"; }
+    const tool = g.tool || { music: "home_music", timers: "home_timers" }[key]; // the radio, a timer: their pages'
+    if (shell && !shell.faceStage && shell.openPage && tool && shell.openPage(tool, g.args || {})) {
+      if (view.overOpen()) view.guestMin(); // another card over her face: docked, the page is what is seen
+      s.openGuest = key; this.saveScreen(); view.guestDock();
+      return "page";
+    }
+    view.guestOver(key);
+    return "card";
+  },
   // saveScreen: what her screen shows, told to her panel (/api/screen), half a second after the last change
   saveScreen() {
     clearTimeout(this.saveT);

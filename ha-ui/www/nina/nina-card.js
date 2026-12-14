@@ -607,6 +607,10 @@ class NinaCard extends HTMLElement {
       const tool = g0?.tool || { music: "home_music", timers: "home_timers" }[key];
       if (tool && shell.openPage(tool, g0?.args || {})) { this.openGuest = key; this.guestDock(); return; }
     }
+    this.guestOver(key, sc);
+  }
+  overOpen() { const box = this.root?.querySelector(".guest"); return box && !box.hidden ? this.openGuest : null; } // the card over her face
+  guestOver(key, sc) { // its card over her face (a glyph tapped: the presenter's show decides; guestOpen: hers)
     sc ||= this.scenes || { frames: {}, frame_seconds: 2.5, show_seconds: 12 };
     if (key === "stage") { this.stageShow(); return; }
     const g = this.guests[key], box = this.root.querySelector(".guest");
@@ -743,7 +747,7 @@ class NinaCard extends HTMLElement {
       const info = this.guests?.[k]?.kind === "info";
       b.setAttribute("aria-label", info ? `${this.guests[k].title}: open its card` : ({ music: "The radio", timers: "The timer", stage: ({ videos: "The video", weather: "The forecast" })[this.stg?.what] || "The photos" })[k] + ": open its card");
       b.innerHTML = (icon[k] || (info ? scIcon(k) : "")) + `<span>${info ? this.guests[k].title.toLowerCase() : k === "music" ? "radio" : k === "stage" ? (({ videos: "video", weather: "weather" })[this.stg?.what] || "photos") : this.left(this.guests[k])}</span>`;
-      b.addEventListener("click", () => this.guestOpen(k));
+      b.addEventListener("click", () => hub.show(k, this)); // one rule for every glyph: a tap is always seen
       return b;
     }));
     if (this.guests?.music && !this.running("music") && Date.now() - this.guests.music.at > 15000) delete this.guests.music; // stopped elsewhere (her card's ■ radio, a crash); a station still loading keeps it
