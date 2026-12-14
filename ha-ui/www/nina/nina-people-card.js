@@ -4,10 +4,15 @@
 //
 //   her host: panel actions contacts_find {words} (all with none) and contacts_read {id}, answered as her events
 //     {"ev": "contacts", words, entries, unread, providers} and {"ev": "contact", entry}. An entry: {id, provider,
-//     class (person, group), name, number (…1234), mail [e…@example.org], groups, members, parts (mail, whatsapp)}:
-//     masked, the whole addresses stay with her host.
-//   rows: people (name; under it each of their entries: its book, mail and WhatsApp marks, the number, their groups),
-//     then groups. A search field (the books' own find). A touch on an entry opens it (read again by its id).
+//     class (person, group), name, number (…1234), mail [jane.doe], groups, members, parts (mail, whatsapp),
+//     favourite}: masked, the whole addresses stay with her host.
+//   rows: people (name, ★ when one of their entries is a favourite; under it each of their entries: its book, mail
+//     and WhatsApp marks, the number, their groups), then groups. A search field (the books' own find). A touch on an
+//     entry opens it (read again by its id). With no words Google's book gives only the person's favourites (starred
+//     in Google Contacts), each marked ★ (the user, 2026-12-14: "we display only favorites, and mark them like
+//     favorite contacts"). A mail address is shown only to its @ (jane.doe), never its domain, and an entry with no
+//     name is named by that (the user, 2026-12-14: the tablet's card showed "only domains, no names"; "only mail part
+//     before at sign"), whatever her host sent.
 //   a touch on an address: a pointing at it, the item's reference only (never a name or an address as text):
 //     a "nina-gesture" event (bubbles, composed) {card: "people", kind: "touch", item: {skill: "contacts", class, id,
 //     part}}; her page sends it on (claudia's gesture port, step 1).
@@ -16,16 +21,22 @@ const { Base, api, stream } = window.Nina;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const BOOK = { "google-services": "Google", communication: "WhatsApp" }; // a book's mark (else its plugin's name)
 const book = (p) => BOOK[p] || p;
+// local: a mail address as the card shows it, only what comes before its @ (her host masks it so already)
+export const local = (m) => String(m ?? "").split("@")[0];
+// named: an entry's name, or with none what comes before its @
+export const named = (e) => String(e.name || "").trim() || local((e.mail || [])[0]);
+const FAV = `<span class="fav" title="Favourite" aria-label="favourite">★</span>`;
 
 // people: the entries as rows, people under their name (one block a name, its entries in their order), then groups
 export function rows(entries) {
   const people = [], groups = [], byName = new Map();
   for (const e of entries || []) {
     if (e.class === "group") { groups.push(e); continue; }
-    const k = String(e.name || "").toLowerCase();
+    const name = named(e), k = name.toLowerCase();
     let r = byName.get(k);
-    if (!r) { r = { name: e.name, entries: [] }; byName.set(k, r); people.push(r); }
+    if (!r) { r = { name, entries: [], favourite: false }; byName.set(k, r); people.push(r); }
     r.entries.push(e);
+    r.favourite = r.favourite || !!e.favourite;
   }
   return { people, groups };
 }
@@ -39,6 +50,7 @@ class NinaPeopleCard extends Base {
       .people { display: flex; flex-direction: column; gap: 6px; }
       .who { background: rgba(0,0,0,.35); border-radius: 12px; padding: 6px 10px; }
       .who > b { display: block; font-weight: 600; margin-bottom: 2px; }
+      .fav { color: #d97757; margin-left: 6px; font-weight: 400; }
       .entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; cursor: pointer; padding: 3px 0; font-size: .92em; }
       .entry .g { opacity: .7; font-size: .9em; }
       .hd { font-size: .78em; letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin: 10px 0 2px; }
@@ -93,9 +105,9 @@ class NinaPeopleCard extends Base {
     if (!(e.providers || []).length) { box.innerHTML = `<div class="empty">No book yet: a plugin that provides contacts (her Settings: Plugins).</div>`; return; }
     if (!people.length && !groups.length) { box.innerHTML = `<div class="empty">${this.words ? `No one called “${esc(this.words)}”.` : "No one yet."}</div>`; return; }
     const line = (x) => `<div class="entry" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="pill">${esc(book(x.provider))}</span>` +
-      (x.mail || []).map((m) => `<span>✉ ${esc(m)}</span>`).join("") + (x.number ? `<span>☏ ${esc(x.number)}</span>` : "") +
+      (x.mail || []).map((m) => `<span>✉ ${esc(local(m))}</span>`).join("") + (x.number ? `<span>☏ ${esc(x.number)}</span>` : "") +
       (x.groups?.length ? `<span class="g">${esc(x.groups.join(", "))}</span>` : "") + (x.members ? `<span class="g">${x.members} here</span>` : "") + `</div>`;
-    box.innerHTML = people.map((r) => `<div class="who"><b>${esc(r.name)}</b>${r.entries.map(line).join("")}</div>`).join("") +
+    box.innerHTML = people.map((r) => `<div class="who"><b>${esc(r.name)}${r.favourite ? FAV : ""}</b>${r.entries.map(line).join("")}</div>`).join("") +
       (groups.length ? `<div class="hd">Groups</div>` + groups.map((g) => `<div class="who"><b>${esc(g.name)}</b>${line(g)}</div>`).join("") : "");
   }
   // show: one entry, as its book read it again: each address a thing to point at
@@ -103,10 +115,10 @@ class NinaPeopleCard extends Base {
     const q = (s) => this.root.querySelector(s);
     this.entry = x;
     q(".list").hidden = true; q(".find").hidden = true; q(".unread").hidden = true; q(".one").hidden = false; q(".said").hidden = true;
-    q(".one-who").innerHTML = `<b>${esc(x.name)}</b><span class="pill">${esc(book(x.provider))}</span>` +
+    q(".one-who").innerHTML = `<b>${esc(named(x))}${x.favourite ? FAV : ""}</b><span class="pill">${esc(book(x.provider))}</span>` +
       (x.groups?.length ? ` <span class="g">${esc(x.groups.join(", "))}</span>` : "");
     const addr = [];
-    if ((x.parts || []).includes("mail")) for (const m of x.mail || []) addr.push(`<button class="ghost" data-part="mail">✉ ${esc(m)}</button>`);
+    if ((x.parts || []).includes("mail")) for (const m of x.mail || []) addr.push(`<button class="ghost" data-part="mail">✉ ${esc(local(m))}</button>`);
     if ((x.parts || []).includes("whatsapp")) addr.push(`<button class="ghost" data-part="whatsapp">${x.class === "group" ? `WhatsApp group${x.members ? ` · ${x.members} here` : ""}` : `WhatsApp ☏ ${esc(x.number || "")}`}</button>`);
     q(".addr").innerHTML = addr.join("") || `<div class="empty">No address in this entry.</div>`;
   }
