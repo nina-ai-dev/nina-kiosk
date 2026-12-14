@@ -57,9 +57,11 @@ const command = (e) => {
   if (e.ev !== "tool" || !TOOL[e.name]) return null;
   const a = e.args || {}, r = e.result || {};
   const what = [(a.intent || a.action) && String(a.intent || a.action).toLowerCase(), a.device || a.room || a.genre || a.subject || a.query || a.goal || (a.days && `${a.days} days`)].filter(Boolean).join(" ");
-  let text = String(r.text || ""), pending = false;
+  // a result with only an error (her voice's to a tool she was not given, before fsttm-live said its status) failed:
+  // never shown as done (the user, 2026-12-14: "TV: play" where there is no TV, and nothing played)
+  let text = String(r.text || r.error || ""), pending = false;
   text = text.replace(/\s*\(Sent to the device[^)]*\)\s*/i, () => { pending = true; return " "; }).trim();
-  return { at: e.at || Date.now() / 1000, tool: TOOL[e.name], what, status: r.status || "", text: text + (pending ? " · sent, the device has not confirmed yet" : "") };
+  return { at: e.at || Date.now() / 1000, tool: TOOL[e.name], what, status: r.status || (r.error ? "error" : ""), text: text + (pending ? " · sent, the device has not confirmed yet" : "") };
 };
 
 class NinaNarrationCard extends Base {
