@@ -43,7 +43,7 @@ export const CSS = `${SCROLL()}
      scrolls, thin (the user, 2026-12-09: "whenever card is, if it's overflow, I should be able to scroll") */
   .body { display: flex; flex-direction: column; max-height: var(--card-max-height, none); }
   .content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .content > :first-child { margin-top: 0; } /* the head's gap above it, as when their margins met */
+  .content > :first-child, .content > [hidden]:first-child + * { margin-top: 0; } /* the head's gap above it, as when their margins met */
   /* a card its page fills (data-fill: the one card of its page, its host a flex column the page's height): its height
      the page's, whatever its own; its head stays, its content scrolls (the page does not: the user, 2026-12-09) */
   :host([data-fill]) > ha-card { flex: 1; height: auto !important; min-height: 0 !important; box-sizing: border-box;
