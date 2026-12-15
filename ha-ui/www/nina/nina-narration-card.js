@@ -156,9 +156,9 @@ class NinaNarrationCard extends Base {
       const rules = (t.rules || []).map((r) => `<div class="rule"><b>${esc(r.domain)}</b> · ${esc(r.entry || r.name)}</div>`).join("");
       const rows = (t.rows || []).map((r) => `<div class="row"><span class="seq">#${r.seq} ${hm(r.at)}</span>${esc(r.text)}</div>`).join("");
       return `<li data-k="${key}" class="${this.opened.has(key) ? "open" : ""}">
-        <span class="at">${hm(t.at)}</span>${tags}<span class="text">${esc(t.text)}</span>
+        <span class="at">${hm(t.at)}</span>${tags}<span class="text">${esc(t.shown || t.text)}</span>
         <div class="why">${rules ? `<h4>The rules that fired</h4>${rules}` : ""}<h4>The trace rows (#${t.seq_from}–${t.seq_to})</h4>${rows}
-          <h4>Told by</h4><div class="rule">${esc(t.model || "nobody: the rows themselves")}${t.where === "google" ? (t.model ? " at Google (left the device)" : " (sent to Google, and not answered)") : t.where === "openrouter" ? " through OpenRouter (left the device)" : t.model ? " on this device" : ""}${t.error ? ` · ${esc(t.error)}` : ""}</div></div></li>`;
+          ${t.shown ? `<h4>As told (her English, which her voice and her record read)</h4><div class="rule">${esc(t.text)}</div>` : ""}<h4>Told by</h4><div class="rule">${esc(t.model || "nobody: the rows themselves")}${t.where === "google" ? (t.model ? " at Google (left the device)" : " (sent to Google, and not answered)") : t.where === "openrouter" ? " through OpenRouter (left the device)" : t.model ? " on this device" : ""}${t.error ? ` · ${esc(t.error)}` : ""}</div></div></li>`;
     }).join("");
     ol.querySelectorAll("li[data-k]").forEach((li) => li.addEventListener("click", () => {
       const k = li.dataset.k;
