@@ -229,6 +229,18 @@ function closeLarge(card) {
   setTimeout(() => n.isConnected && n.remove(), 400);
 }
 
+// sceneImg: a scene's frame as an image for a background of width px: its small copy (600 px wide, tools/scene-small.sh)
+// or the full picture (1122 px), whichever that width needs at the screen's density; a picture is decoded whole, and a
+// full one for a banner held 6 MB of the Fire 7's GPU (2026-12-16)
+export function sceneImg(base, width) {
+  const im = document.createElement("img");
+  im.srcset = `${base}.sm.webp 600w, ${base}.webp 1122w`;
+  im.sizes = `${Math.max(1, Math.ceil(width || 600))}px`;
+  im.src = `${base}.webp`;
+  im.alt = "";
+  return im;
+}
+
 // Base: a card in her frame (her own cards and her plugins'): a scene's frames (the first, a pause, the next), a head
 // (its icon opens the card large), its content. A card's own style, if any, is its css getter (moved into an adopted
 // sheet after hers); a plugin's card brings none (nina-live docs/design/plugin-cards.md).
@@ -258,7 +270,7 @@ export class Base extends HTMLElement {
     bg.querySelectorAll("img").forEach((im) => { im.classList.remove("nina-shown"); setTimeout(() => im.remove(), 1700); });
     const imgs = [];
     for (let i = 1; i <= (frames || 2); i++) {
-      const im = document.createElement("img"); im.src = `${ASSETS}scenes/${name}/${i}.webp`; im.alt = ""; bg.appendChild(im); imgs.push(im);
+      const im = sceneImg(`${ASSETS}scenes/${name}/${i}`, bg.getBoundingClientRect().width); bg.appendChild(im); imgs.push(im);
     }
     requestAnimationFrame(() => imgs[0].classList.add("nina-shown"));
     this.tSteps = imgs.slice(1).map((im, i) => setTimeout(() => imgs.forEach((x) => x.classList.toggle("nina-shown", x === im)), (i + 1) * 4000));

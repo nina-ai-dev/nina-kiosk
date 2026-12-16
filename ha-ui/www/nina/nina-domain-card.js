@@ -31,7 +31,7 @@
 //                            # nina-live docs/design/google-panels.md), or a link in its own window; button.NAME / a.NAME
 //   expand_inside: [nina-weather-card, {}]  # her own screens: the card opened large holds this card of hers instead of
 //                            # the lines (the user, 2026-12-02: the weather's tap opens the same graph as its tab, in this frame)
-import { Base, expand, headButtons } from "./nina-ui.js";
+import { Base, expand, headButtons, sceneImg } from "./nina-ui.js";
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
 const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
@@ -249,8 +249,7 @@ class NinaDomainCard extends Base {
       const n = sc.frames[this.c.scene] || 1;
       const bg = this.root.querySelector(".bg");
       for (let i = 1; i <= n; i++) {
-        const im = document.createElement("img");
-        im.src = `${ASSETS}scenes/${this.c.scene}/${i}.webp`; im.alt = ""; im.loading = "lazy";
+        const im = sceneImg(`${ASSETS}scenes/${this.c.scene}/${i}`, bg.getBoundingClientRect().width); im.loading = "lazy";
         if (this.c.focus) im.style.objectPosition = this.c.focus; // the crop's centre: on a small card, the scene's object, not her face
         bg.appendChild(im);
       }

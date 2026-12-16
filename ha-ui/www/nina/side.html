@@ -199,7 +199,8 @@
       const el = document.createElement(tag);
       try { el.setConfig(conf); } catch (e) { const d = document.createElement("div"); d.textContent = `${tag}: ${e.message}`; return d; }
       if (BG[tag]) { // its scene under a veil, as her domain cards'; the text shadowed to be read
-        const img = new URL(`scenes/${BG[tag].includes("/") ? BG[tag] : BG[tag] + "/1"}.webp`, location.href).href; // a scene, or one of its frames
+        // a scene, or one of its frames: its small copy (tools/scene-small.sh), the side panel's cards being narrow and veiled
+        const img = new URL(`scenes/${BG[tag].includes("/") ? BG[tag] : BG[tag] + "/1"}.sm.webp`, location.href).href;
         el.style.setProperty("--nina-card-bg", `linear-gradient(180deg, rgba(20,16,14,.66), rgba(20,16,14,.78)), url("${img}") center / cover, #14100e`);
         el.style.setProperty("--nina-card-shadow", "0 1px 2px rgba(0,0,0,.85)");
         el.style.display = "block"; el.style.borderRadius = "14px"; el.style.overflow = "hidden";
