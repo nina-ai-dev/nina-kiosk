@@ -42,14 +42,18 @@ export const CSS = `${SCROLL()}
   /* a card whose slot limits its height (--card-max-height: the slot's, for its content): its head stays, its content
      scrolls, thin (the user, 2026-12-09: "whenever card is, if it's overflow, I should be able to scroll") */
   .body { display: flex; flex-direction: column; max-height: var(--card-max-height, none); }
-  .content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* no overscroll-behavior: contain here (the user, 2026-12-16: "sliding finger and nothing happens" in Settings):
+     Chrome keeps a swipe that starts in a box of overflow auto and contain in it even when the box has nothing to
+     scroll, so a finger on any card's content moved no page (the emulator, by DevTools: 4 of 5 swipes held; with
+     auto, 5 of 5 scrolled her Settings). A card that scrolls inside gives the page its swipe at its end. */
+  .content { min-height: 0; overflow-y: auto; }
   .content > :first-child, .content > [hidden]:first-child + * { margin-top: 0; } /* the head's gap above it, as when their margins met */
   /* a card its page fills (data-fill: the one card of its page, its host a flex column the page's height): its height
      the page's, whatever its own; its head stays, its content scrolls (the page does not: the user, 2026-12-09) */
   :host([data-fill]) > ha-card { flex: 1; height: auto !important; min-height: 0 !important; box-sizing: border-box;
                                  display: flex !important; flex-direction: column; } /* a card's own display (block) gives way */
   :host([data-fill]) .body { flex: 1; min-height: 0; max-height: none; }
-  :host([data-fill]) .content { flex: 1; }
+  :host([data-fill]) .content { flex: 1; overscroll-behavior: contain; } /* its page does not scroll: nothing to pass on to */
   .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.38); }
   .title { font-weight: 600; font-size: 1.1em; } .sub { font-size: .85em; color: rgba(255,255,255,.78); }
