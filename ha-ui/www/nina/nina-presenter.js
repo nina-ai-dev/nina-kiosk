@@ -50,7 +50,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     }), due);
   },
   viewer: null, // {angle, distance, elevation, at}: where the person is (the radar's reading)
-  presence: null, // {present, near, inReach}: the radar's (sensor.nina_viewer): someone in reach, she attends
+  presence: null, // {present, near, inReach, seen}: the radar's (sensor.nina_viewer, seen "sensor"), else her core's presence events (seen "stream")
   look(v) { this.viewer = Object.assign({}, v, { at: Date.now() }); },
   cur: null,        // the person's turn as it is heard: {cls, parts: [{seq, text, final}]}, until the turn goes to her
   listening: null,  // an utterance open (its seq): the dots, until its words come
@@ -188,6 +188,10 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
                 "the photos were not added: " + (e.error || e.state) };
             this.emit(); break;
           case "typed": this.add("user", e.text); break;
+          case "presence": // her core's presence change (nina-live core.Presence): the screen's own where no viewer sensor tells it
+            // (Nina Pocket: the camera's Sight; the maintainer, 2026-12-16: motion makes her face look up)
+            if (this.presence?.seen !== "sensor") { this.presence = { present: e.kind !== "left", near: e.kind === "near", inReach: false, seen: "stream" }; this.emit(); }
+            break;
           case "hush": case "continue": this.hushEv(e.ev === "hush"); break;
           case "bare_name": this.bare = e.seq; this.bareText = null; break;
           case "vad_start": if (e.tentative) this.tent.add(e.seq); else { this.listening = e.seq; this.emit(); } break;

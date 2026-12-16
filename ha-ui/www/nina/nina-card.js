@@ -47,6 +47,11 @@ const FIRST_FACE_MS = 8000;
 // FACE_HOLD_MS: how long a face just put up stays before her mood swaps it (swap)
 const FACE_HOLD_MS = 4000;
 
+// attending: she looks up. The radar's: someone within reach of the screen. A screen's own (Nina Pocket's camera, which
+// cannot tell metres): someone moving in front of it (the maintainer, 2026-12-16: "motion turns the screen on and makes
+// her face look up, and voice-awake stays on near and within reach")
+const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p.seen === "stream" && p.present)); };
+
 class NinaCard extends HTMLElement {
   // what is shown over her face: the presenter's (hub.screen) for her screen's card (config shared), so a card made again
   // shows it again; a card of its own (a Home Assistant dashboard's, one opened large) keeps its own
@@ -1109,7 +1114,7 @@ class NinaCard extends HTMLElement {
     else { // no Nina (her panel not reachable): her face rests, eyes closed, nothing drawn
       this.state("Nina is not running here");
       if (this.frames) { // …unless someone is at the screen (the radar): then she looks up
-        const attend = !!hub.presence?.inReach, rig = this.root.querySelector(".rig");
+        const attend = attending(), rig = this.root.querySelector(".rig");
         this.show("blink", !attend); rig.classList.toggle("slow", !attend); rig.classList.toggle("lean", attend); rig.classList.remove("fast");
         if (attend && this.isConnected && !document.hidden) this.gl?.start();
       }
@@ -1145,7 +1150,7 @@ class NinaCard extends HTMLElement {
     this._hass = h;
     const ve = h?.states?.[this.c.viewer || "sensor.nina_viewer"];
     if (ve) { // presence: someone in reach of the screen and she attends (eyes open, leaning in), asleep or not
-      const pr = { present: ve.state === "present", near: !!ve.attributes?.near, inReach: ve.state === "present" && !!ve.attributes?.in_reach };
+      const pr = { present: ve.state === "present", near: !!ve.attributes?.near, inReach: ve.state === "present" && !!ve.attributes?.in_reach, seen: "sensor" };
       if (!hub.presence || pr.inReach !== hub.presence.inReach || pr.near !== hub.presence.near || pr.present !== hub.presence.present) { hub.presence = pr; hub.emit(); }
     }
     // the radar (fsttm-live cmd/radar): state present | absent, attributes distance (m) and, from a radar
@@ -1242,7 +1247,7 @@ class NinaCard extends HTMLElement {
       const stillOn = !!(this.c.still || hub.settings?.still); // her settings' (nina.yaml screen.still), read with each of her states
       this.toggleAttribute("still", stillOn); // asleep, nothing moves (no sway, no looking up): nothing repainted
       const still = stillOn && !s.awake && !s.speaking && !s.replying;
-      const asleep = still || (!s.mind && !s.awake), attend = !!hub.presence?.inReach && !still; // someone at the screen: she looks up
+      const asleep = still || (!s.mind && !s.awake), attend = attending() && !still; // someone at the screen: she looks up
       if ((!asleep || attend) && this.isConnected && !document.hidden) this.gl?.start(); // drawing rests while she sleeps alone
       this.show("blink", asleep && !attend);
       const rig = this.root.querySelector(".rig");
