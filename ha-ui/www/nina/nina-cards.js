@@ -1615,7 +1615,8 @@ customElements.define("nina-settings-card", NinaSettingsCard);
 // for a while). Her panel's personas event: the installed personas (Nina first), who is here, each one's choices. Who
 // is here (persona NAME: her voice session opened anew, nothing else of her changes), her voice (the persona's own first,
 // its alternative, then any Live voice: persona_voice), her temperament (follow her days, or hold one of her moods:
-// persona_hold); each kept for that persona, so coming back to one restores hers.
+// persona_hold), its attire when it has more than one (work or weekend: persona_attire; her panel serves the chosen
+// head as its face); each kept for that persona, so coming back to one restores hers.
 class NinaPersonaCard extends NinaBase {
   setConfig(c) {
     this.c = c || {};
@@ -1625,6 +1626,7 @@ class NinaPersonaCard extends NinaBase {
       <div class="row"><label>Who is here</label><select class="who"></select></div>
       <div class="row"><label>Her voice</label><select class="pvoice"></select></div>
       <div class="row"><label>Her temperament</label><select class="hold"></select></div>
+      <div class="row attire-row" hidden><label>Attire</label><select class="attire"></select></div>
       <div class="note pmsg"></div>`;
     const q = (s) => this.root.querySelector(s);
     const act = (action, arg, said) => { q(".pmsg").textContent = "…"; api("/api/do", { action, arg })
@@ -1632,6 +1634,7 @@ class NinaPersonaCard extends NinaBase {
     q(".who").addEventListener("change", () => { const p = this.byName(q(".who").value); act("persona", q(".who").value, p ? `${p.said} is here now` : ""); });
     q(".pvoice").addEventListener("change", () => act("persona_voice", `${q(".who").value} ${q(".pvoice").value}`, "her voice kept"));
     q(".hold").addEventListener("change", () => act("persona_hold", `${q(".who").value} ${q(".hold").value}`, q(".hold").value ? "her mood held, kept" : "she follows her days"));
+    q(".attire").addEventListener("change", () => act("persona_attire", `${q(".who").value} ${q(".attire").value}`, "the attire kept"));
     api("/api/state").then((s) => this.take(s.facts?.personas)).catch(() => {});
   }
   connectedCallback() {
@@ -1652,6 +1655,9 @@ class NinaPersonaCard extends NinaBase {
     for (const v of st.voices || []) if (v !== p.voice && v !== p.alternative) vs.push([v, v]);
     opt(q(".pvoice"), vs, p.chosen_voice || " ");
     opt(q(".hold"), [["", "follow her days"], ...(p.moods || []).map((m) => [m, `hold: ${m}`])], p.hold || "");
+    const as = p.attires || []; // shown only for a persona with more than one head
+    q(".attire-row").hidden = as.length < 2;
+    if (as.length > 1) opt(q(".attire"), as.map((a) => [a, a]), p.attire || as[0]);
   }
   getCardSize() { return 3; }
 }

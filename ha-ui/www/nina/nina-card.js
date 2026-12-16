@@ -478,12 +478,16 @@ class NinaCard extends HTMLElement {
     const ps = hub.personas, p = ps?.list?.find((x) => x.name === ps.active);
     return p && p.stands_in && p.face ? p : null;
   }
+  // siKey: a stand-in's face as the card knows it: its name and its face's version (her panel's face_v: a new attire
+  // chosen on her Settings is a new version, so the card loads its frames again)
+  siKey(si) { return "@" + si.name + (si.face_v ? "#" + si.face_v : ""); }
   face(want) {
-    let dir = this.c.face;
+    let dir = this.c.face, v = "";
     const si = this.standIn(); // a stand-in: its one head (served by her panel), its credit; her moods' looks are Nina's
-    if (dir === undefined && si && (!want || want === "@" + si.name)) {
+    if (dir === undefined && si && (!want || want === this.siKey(si))) {
       dir = `${this.panel}/personas/${encodeURIComponent(si.name)}/face`;
-      this.persona = "@" + si.name; this.pinned = false;
+      v = si.face_v ? `?v=${encodeURIComponent(si.face_v)}` : "";
+      this.persona = this.siKey(si); this.pinned = false;
       const cr = this.root.querySelector(".credit"); if (cr) cr.textContent = si.credit || `${si.said} · AI-generated`;
     } else if (dir === undefined && this.ninaCredit !== undefined) {
       const cr = this.root.querySelector(".credit"); if (cr) cr.textContent = this.ninaCredit;
@@ -507,11 +511,11 @@ class NinaCard extends HTMLElement {
     this.frames = {};
     for (const [name, cls] of [["neutral", "base"], ["talk-a", "mouth"], ["talk-b", "mouth"], ["smile", "smile"], ["blink", "eyes"]]) {
       const img = document.createElement("img");
-      img.src = `${dir}/${name}.webp`; img.className = cls; img.alt = "";
+      img.src = `${dir}/${name}.webp${v}`; img.className = cls; img.alt = "";
       img.onerror = () => { img.remove(); delete this.frames[name]; }; // a persona without this frame yet
       rig.appendChild(img); this.frames[name] = img;
     }
-    this.depth = new Image(); this.depth.src = `${dir}/depth.webp`;
+    this.depth = new Image(); this.depth.src = `${dir}/depth.webp${v}`;
     this.frames.neutral.onload = () => { this.root.querySelector(".face").hidden = false; this.root.querySelector(".credit").hidden = false; };
     this.target = {};
     if (this.isConnected) this.animate(true); // the mouth and the blinks (the card was attached before its frames)
@@ -1083,7 +1087,7 @@ class NinaCard extends HTMLElement {
     if (!this.root) return;
     { const pb = this.root.querySelector("button.people"); if (pb) pb.hidden = !(hub.settings?.plugins || []).some((p) => p.provides?.contacts); }
     if (this.faceWait && this.faceKnown()) { clearTimeout(this.faceWait); this.faceWait = null; this.face(); } // her first face: who she is now
-    const si = this.standIn(), want = si ? "@" + si.name : null; // who is here: a stand-in's face, or Nina's again
+    const si = this.standIn(), want = si ? this.siKey(si) : null; // who is here: a stand-in's face (its attire's), or Nina's again
     const nm = this.root.querySelector(".name")?.firstChild; // and her name over it
     if (nm && nm.nodeType === 3 && (hub.personas || !this.faceWait)) nm.textContent = (si ? si.said : "Nina") + " "; // once who is here is known
     if (this.persona && want && this.persona !== want) this.swap(want);
