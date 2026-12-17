@@ -325,8 +325,8 @@ class NinaCard extends HTMLElement {
       { // her orb, her wake indicator: a click or a tap wakes her, as someone stepping up does (the user, 2026-12-05:
         // it opened a second Nina card, not wanted); she sleeps again if nobody speaks to her
         const orb = this.root.querySelector(".orb");
-        orb.style.cursor = "pointer"; orb.title = "Wake Nina";
-        orb.setAttribute("role", "button"); orb.setAttribute("aria-label", "Wake Nina"); orb.tabIndex = 0;
+        orb.style.cursor = "pointer"; orb.title = `Wake ${this.writeTo()}`; // whoever is here (writeWords keeps it so)
+        orb.setAttribute("role", "button"); orb.setAttribute("aria-label", orb.title); orb.tabIndex = 0;
         const wake = () => this.api("/api/do", { action: "wake", arg: "" }).catch(() => this.state("her panel is not reachable"));
         orb.addEventListener("click", wake);
         orb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
@@ -497,6 +497,8 @@ class NinaCard extends HTMLElement {
   writeWords() {
     if (!this.root) return;
     const n = this.writeTo(), i = this.root.querySelector(".say input"), h = this.root.querySelector(".hint");
+    const orb = this.root.querySelector(".orb"); // her orb wakes whoever is here
+    if (orb && orb.title !== `Wake ${n}`) { orb.title = `Wake ${n}`; orb.setAttribute("aria-label", orb.title); }
     if (!this.c.input) { // no text box: the mic's hint, as it is now (not over another line)
       if (h && (!h.textContent.trim() || MIC_HINT.test(h.textContent))) h.textContent = micHint(n, wakeHeard(hub));
       return;

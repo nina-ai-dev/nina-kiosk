@@ -9,6 +9,7 @@
 //           the weather), for her screen's card (config shared: her shell's)
 //   remote  this device's own microphone and speaker (a screen away from her: the place, never the layout)
 
+import { who, told, isHerName } from "./nina-who.js";
 import { hushKeeper } from "./nina-hush.js";
 
 export const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
@@ -169,7 +170,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     this.started = true; this.panel = panel;
     const stream = ninaStream(panel);
     const connect = () => { // her state, at the start and on each reconnect
-      fetch(panel + "/api/state").then((r) => r.json()).then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; this.surprises = s.facts?.surprises || this.surprises; this.emit(); this.screenFrom(s.facts?.screen); })
+      fetch(panel + "/api/state").then((r) => r.json()).then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); this.screenFrom(s.facts?.screen); })
         .catch(() => { this.status = null; this.emit(); });
     };
     // the conversation so far (her panel's /api/conversation): a page starting shows it, as a screen that was there would
@@ -199,7 +200,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
           case "barge_duck": this.tent.delete(e.seq); this.listening = e.seq; this.emit(); break; // a voice over hers: shown from now on
           case "interim":
             if (this.tent.has(e.seq) || !e.text || this.closed?.has(e.seq)) break; // a closed utterance: no new bubble
-            if (/^\W*nina\W*$/i.test(e.text.trim()) && /['"‘’“”()]/.test(e.text)) break; // noise transcribed as her name in quotes ('Nina'): not words (it often gets no final to drop it)
+            if (isHerName(e.text, this) && /['"‘’“”()]/.test(e.text)) break; // noise transcribed as her name in quotes ('Nina', 'Elio': whoever is here): not words (it often gets no final to drop it)
             { const p = this.part(e.seq); if (!p.final) { p.text = e.text.trim(); this.listening = null; this.joined(); this.emit(); } }
             break;
           case "heard":
@@ -217,7 +218,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
               else this.drop(e.seq); // nothing was shown: no words, no bubble
               break;
             }
-            if (/^\W*nina\W*$/i.test(e.text.trim()) && /['"‘’“”()]/.test(e.text)) { this.drop(e.seq); break; } // a noise transcribed as her name in quotes ('Nina'): no turn follows, no bubble
+            if (isHerName(e.text, this) && /['"‘’“”()]/.test(e.text)) { this.drop(e.seq); break; } // a noise transcribed as her name in quotes ('Nina', or the persona here's): no turn follows, no bubble
             { const p = this.part(e.seq); p.text = e.text.trim(); p.final = true; if (this.listening === e.seq) this.listening = null; this.joined(); this.emit(); }
             break;
           case "barge_in": { this.tent.delete(e.seq); const p = this.part(e.seq); p.text = (e.heard || "").trim(); p.final = true; this.joined(); this.emit(); break; }
@@ -264,7 +265,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
             if (String(e.text || "").trim()) this.add("nina", e.text.trim());
             break;
           case "prefs": this.prefs = e.prefs; this.emit(); break;
-          case "personas": this.personas = e; this.emit(); break;
+          case "personas": this.personas = e; told(who(this)); this.emit(); break;
           case "persona":
             try { if (e.artwork) localStorage.setItem("nina.persona", e.artwork); } catch { /* no storage */ }
             if (e.artwork && e.artwork !== this.persona) { const had = this.persona; this.persona = e.artwork; if (had) this.cue("persona"); this.emit(); } break;

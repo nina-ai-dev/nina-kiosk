@@ -31,6 +31,7 @@
 //                            # nina-live docs/design/google-panels.md), or a link in its own window; button.NAME / a.NAME
 //   expand_inside: [nina-weather-card, {}]  # her own screens: the card opened large holds this card of hers instead of
 //                            # the lines (the user, 2026-12-02: the weather's tap opens the same graph as its tab, in this frame)
+import { who } from "./nina-who.js";
 import { Base, expand, headButtons, sceneImg } from "./nina-ui.js";
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
@@ -337,7 +338,7 @@ class NinaDomainCard extends Base {
       const its = ls.filter((l) => /^routines\./.test(l.key)).flatMap((l) => l.items || []);
       this.root.querySelector(".sub").textContent = its.length ? `${its.filter((it) => it.on).length} on of ${its.length}` : (this.c.subtitle || "");
     }
-    if (!ls.length && this.c.empty && !this.folded && !ctl) { const d = document.createElement("div"); d.className = "vl"; d.textContent = this.c.empty; box.replaceChildren(d); }
+    if (!ls.length && this.c.empty && !this.folded && !ctl) { const d = document.createElement("div"); d.className = "vl"; d.textContent = this.c.empty.replace("{who}", who()); box.replaceChildren(d); } // {who}: whoever is here
     if (this.c.scene === "music") { // the radio's buttons, as in a car; its warning; a station by its name
       box.append(this.musicButtons());
       const w = this.radio?.warn;

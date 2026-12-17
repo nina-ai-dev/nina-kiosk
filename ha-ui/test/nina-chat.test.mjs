@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import * as WHO from "../www/nina/nina-who.js"; // the hub's imports, passed to it as it runs here
 // the hub lives in nina-presenter.js since her screens' presenter split (it was nina-card.js's): its object, run here
 // with a fake stream
 const SRC = readFileSync(process.env.NINA_PRESENTER || new URL("../www/nina/nina-presenter.js", import.meta.url), "utf8");
@@ -11,8 +12,8 @@ const HUB = SRC.slice(from, to).replace(/^export /, "");
 
 function chat() {
   const es = new EventTarget(), window = {};
-  const hub = new Function("window", "ninaStream", "fetch", "requestAnimationFrame", "setTimeout", "localStorage", "hushKeeper", HUB + "; return hub;")(
-    window, () => es, () => new Promise(() => {}), () => {}, () => 1, { setItem() {}, getItem() {} }, () => ({}));
+  const hub = new Function("window", "ninaStream", "fetch", "requestAnimationFrame", "setTimeout", "localStorage", "hushKeeper", "who", "told", "isHerName", HUB + "; return hub;")(
+    window, () => es, () => new Promise(() => {}), () => {}, () => 1, { setItem() {}, getItem() {} }, () => ({}), WHO.who, WHO.told, WHO.isHerName);
   hub.start("http://p");
   const ev = (...all) => all.forEach((e) => es.dispatchEvent(new MessageEvent("ev", { data: JSON.stringify(e) })));
   return { ev, hub, shown: () => hub.msgs.map((m) => m.cls.split(" ")[0] + ": " + m.text) };

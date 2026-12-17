@@ -14,6 +14,7 @@
 //                                       in the room; the distance calibration's points (room: 5, metres wide)
 import { hushKeeper, youTube, mediaElements } from "./nina-hush.js";
 import * as ui from "./nina-ui.js";
+import { who, follow } from "./nina-who.js"; // whoever is here, by name (not "Nina" when Elio is)
 const { mount } = ui;
 const ASSETS = new URL(".", import.meta.url).pathname;
 const PANEL = (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`));
@@ -835,7 +836,7 @@ class NinaMediaCard extends HTMLElement {
     const card = this.root.querySelector("ha-card");
     card.style.setProperty("--h", this.c.height);
     card.addEventListener("click", () => Stage.open(w));
-    this.root.querySelector(".sub").textContent = w === "photos" ? (this.c.photos?.album || "her scenes") : "ask Nina, or tap";
+    { const sub = this.root.querySelector(".sub"); if (w === "photos") sub.textContent = this.c.photos?.album || "her scenes"; else follow(sub, (n) => { sub.textContent = `ask ${n}, or tap`; }); }
     this.thumb();
   }
   // the background: the last video's still (videos), the gallery turning slowly (photos), or the scene
@@ -883,7 +884,7 @@ class NinaChatCard extends HTMLElement {
       .bg img { opacity: .55; transform: none; }
       .msgs { display: flex; flex-direction: column; gap: 5px; }
       .m { font-size: .9em; line-height: 1.3; } .m b { font-weight: 600; } .m .t { color: rgba(255,255,255,.55); font-size: .8em; margin-left: 6px; }
-      .m.me b { color: #f0a37f; } .m.to b::after { content: " → Nina"; font-weight: 400; color: rgba(255,255,255,.55); }
+      .m.me b { color: #f0a37f; } .m.to b::after { content: " → " var(--nina-who, "Nina"); font-weight: 400; color: rgba(255,255,255,.55); }
       .empty { color: rgba(255,255,255,.65); font-size: .9em; }
       .msgs { user-select: text; -webkit-user-select: text; }
       :host([chat]) .msgs { display: flex; flex-direction: column; gap: 6px; } /* no scroll of its own: the panel it sits in scrolls (two scroll bars on the Pixel, 2026-12-09); its last lines shown, the whole chat on a tap */
@@ -923,7 +924,7 @@ class NinaChatCard extends HTMLElement {
     sw.classList.toggle("on", on !== undefined && this.c.all);
     if (on === undefined) return;
     sw.querySelector("input").checked = !!on;
-    sw.querySelector(".swl").textContent = on ? "Nina answering" : "Nina not answering";
+    sw.querySelector(".swl").textContent = `${who()} ${on ? "answering" : "not answering"}`;
   }
   status(state) { if (state) this.root.querySelector(".sub").textContent = `WhatsApp · ${String(state).replace("_", " ")}`; }
   connectedCallback() {
@@ -982,7 +983,7 @@ class NinaChatCard extends HTMLElement {
       const body = m.text ? esc(m.text) : `<i>[${esc(m.kind)}]</i>`;
       const cp = copy && m.text ? `<button class="cp" data-text="${esc(m.text).replace(/"/g, "&quot;")}">Copy</button>` : "";
       const g = m.group ? ` <span class="g">· ${esc(m.group)}</span>` : ""; // the mixed groups: which one it came in
-      return `<div class="m${m.me ? " me" : ""}${m.to_her ? " to" : ""}"><b>${esc(m.me ? m.from || "Nina" : m.from || "someone")}${g}</b> ${body}<span class="t">${t}</span>${cp}</div>`;
+      return `<div class="m${m.me ? " me" : ""}${m.to_her ? " to" : ""}"><b>${esc(m.me ? m.from || who() : m.from || "someone")}${g}</b> ${body}<span class="t">${t}</span>${cp}</div>`;
     }
   }
   // copyOut: a message's text to the clipboard (the async API where the page may; else a selected textarea)
@@ -1003,7 +1004,7 @@ class NinaChatCard extends HTMLElement {
     el.innerHTML = `<style>.wrap { background: #14100e; color: #fff; padding: 16px 18px; font: 15px system-ui, sans-serif; }
       .h { font-weight: 600; font-size: 1.15em; margin-bottom: 10px; } .msgs { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; overflow-x: hidden; } .m { overflow-wrap: anywhere; }
       .m { line-height: 1.35; } .m b { font-weight: 600; } .m .t { color: rgba(255,255,255,.5); font-size: .8em; margin-left: 6px; }
-      .m.me b { color: #f0a37f; } .m.to b::after { content: " → Nina"; font-weight: 400; color: rgba(255,255,255,.5); } .empty { color: rgba(255,255,255,.6); }</style>
+      .m.me b { color: #f0a37f; } .m.to b::after { content: " → " var(--nina-who, "Nina"); font-weight: 400; color: rgba(255,255,255,.5); } .empty { color: rgba(255,255,255,.6); }</style>
       <div class="wrap"><div class="h">${this.root.querySelector(".title").textContent} · WhatsApp</div><div class="msgs"></div></div>`;
     const box = el.querySelector(".msgs");
     this.big = (msgs) => { this.render(box, msgs || []); box.scrollTop = box.scrollHeight; };
@@ -1025,7 +1026,8 @@ class NinaActivityCard extends NinaBase {
   setConfig(c) {
     this.c = c || {};
     if (this.root) return;
-    const el = this.frame(this.c.scene || "habits", 2, "mdi:timeline-clock", "What Nina did", "her tools, her moods, who came by");
+    const el = this.frame(this.c.scene || "habits", 2, "mdi:timeline-clock", `What ${who()} did`, "her tools, her moods, who came by");
+    { const t = this.root.querySelector(".title"); if (t) follow(t, (n) => { t.textContent = `What ${n} did`; }); }
     el.innerHTML = `<div class="list"></div>`;
     if (this.c.list_height) this.root.querySelector("ha-card").style.setProperty("--list-height", this.c.list_height);
     const render = (items) => {

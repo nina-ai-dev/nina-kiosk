@@ -62,8 +62,9 @@ const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
   const mine = () => bases.some((b) => location.pathname.startsWith(b));
   const framed = window.top !== window;
   const pill = document.createElement("button");
-  pill.textContent = "Nina";
-  pill.title = "Back to Nina";
+  const herName = (() => { try { return localStorage.getItem("nina.who") || "Nina"; } catch { return "Nina"; } })(); // whoever is here (nina-who.js keeps it)
+  pill.textContent = herName;
+  pill.title = `Back to ${herName}`;
   Object.assign(pill.style, { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "12px", zIndex: 9999, // Home Assistant's own buttons are in the corners display: "none",
     alignItems: "center", gap: "8px", border: "0", borderRadius: "999px", padding: "10px 16px 10px 12px",
     background: "#d97757", color: "#fff", font: "500 15px system-ui, sans-serif", cursor: "pointer",

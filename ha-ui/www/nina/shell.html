@@ -96,15 +96,20 @@
   <div id="choices" role="dialog" aria-live="polite"><p class="q"></p><div class="opts"></div></div>
   <div id="nina"></div>
   <div id="side">
-    <div id="wait"><div class="time" id="time"></div><div id="date"></div><div id="msg">The house is waking up…</div></div>
+    <div id="wait"><div class="time" id="time"></div><div id="date"></div><div id="msg">Nina is waking up…</div></div>
     <iframe id="ha" title="Home Assistant" allow="autoplay; fullscreen"></iframe>
   </div>
   <button class="round" id="toNina">Nina</button>
-  <div id="soon"><div>Back to Nina in <span id="secs">10</span> s: tap to stay in Home Assistant</div></div>
+  <div id="soon"><div>Back to <span id="soonWho">Nina</span> in <span id="secs">10</span> s: tap to stay in Home Assistant</div></div>
   <script>globalThis.NINA_PANEL = location.origin; // this page is her panel's: its cards talk to it, whatever its port (never another Nina's on 8770)</script>
   <script src="nina-stream.js"></script>
   <script type="module">
     import "./nina-card.js";
+    import { follow } from "./nina-who.js";
+    // whoever is here, by name (nina-controller, 2026-12-18: her start names who wakes; no fixed "Nina" for who she is):
+    // her start's line, the button back to her and its countdown; the name kept from her last run until her panel says
+    follow(document.getElementById("msg"), (n) => { document.getElementById("msg").textContent = `${n} is waking up…`; });
+    follow(document.getElementById("toNina"), (n) => { document.getElementById("toNina").textContent = n; document.getElementById("soonWho").textContent = n; });
     // she started without her keys (her setup mode, nina-live setup: view.only): this screen opens her setup's page,
     // once (the maintainer, 2026-12-07: a Pi without a key showed her usual screen, the step to give the key out of
     // sight in her settings); "Back to Nina" there comes back here and stays (kept for this tab)
@@ -146,7 +151,7 @@
       card = c;
     };
 
-    // the clock while the house wakes up
+    // the clock while she wakes up
     const tick = () => {
       const d = new Date();
       document.getElementById("time").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
