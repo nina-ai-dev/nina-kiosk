@@ -52,6 +52,10 @@ const FACE_HOLD_MS = 4000;
 // her face look up, and voice-awake stays on near and within reach")
 const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p.seen === "stream" && p.present)); };
 
+// onPhone: a phone's screen (its short side under 600 CSS px): her top bar has no portrait/landscape switch there (the
+// user, 2026-12-17), a phone turns by itself; a tablet keeps it (the user, 2026-12-03: a tablet that would not turn).
+function onPhone(scr = globalThis.screen) { return !!scr && Math.min(scr.width, scr.height) < 600; }
+
 class NinaCard extends HTMLElement {
   // what is shown over her face: the presenter's (hub.screen) for her screen's card (config shared), so a card made again
   // shows it again; a card of its own (a Home Assistant dashboard's, one opened large) keeps its own
@@ -191,6 +195,8 @@ class NinaCard extends HTMLElement {
     background: currentColor; -webkit-mask: var(--nina-cloud) center / contain no-repeat; mask: var(--nina-cloud) center / contain no-repeat;
     --nina-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 3 24 18'%3E%3Cpath d='M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14a6 6 0 0 0 6 6h13a5 5 0 0 0 5-5c0-2.64-2.05-4.78-4.65-4.96Z'/%3E%3C/svg%3E"); }
   .toggles { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  /* a phone (the user, 2026-12-17): her name and state on the first line, all her buttons on a second line of their own */
+  @media (max-width: 599px) { .toggles { flex-basis: 100%; margin-left: 0; } }
   /* fallbacks: on her own screen (shell.html) there is no Home Assistant theme, and the buttons had no
      background at all: on or off could not be told (the user, 2026-11-26) */
   button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer;
@@ -201,7 +207,7 @@ class NinaCard extends HTMLElement {
   button.home, button.ha, button.gear, button.turn { padding: 6px 8px; line-height: 1; }
   /* Nina Pocket's QR code (the maintainer, 2026-12-07): a small button between the mic and her voice; tapped, the code
      to its install page (nina-ai-dev.github.io/pocket), large enough for a phone's camera across a table */
-  button.getapp, button.people { padding: 6px 8px; line-height: 1; } button.people[hidden] { display: none; }
+  button.getapp { padding: 6px 8px; line-height: 1; }
   .qrpop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
            background: rgba(0,0,0,.55); cursor: pointer; }
   .qrpop[hidden] { display: none; }
@@ -265,7 +271,7 @@ class NinaCard extends HTMLElement {
   <div class="dock"></div>
   <div class="top"><div class="orb asleep"></div>
     <div class="who"><div class="name"> <span class="flag" hidden></span></div><div class="state">…</div></div>
-    <div class="toggles"><button data-p="mic">mic</button><button class="getapp" title="Nina on your phone: scan the code" aria-label="Nina on your phone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 21H21v-3.5M17.5 17.5h.01"/></svg></button><button class="people" title="People: your contacts" aria-label="People" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.8.2 5 2.6 5 5.8"/></svg></button><button data-p="voice">voice</button><button class="home" title="Home" aria-label="Home" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M12 17.5l-2.3-2.2a1.4 1.4 0 0 1 2.3-1.7 1.4 1.4 0 0 1 2.3 1.7z"/></svg></button><button class="ha" title="Home Assistant: add and configure devices" aria-label="Home Assistant"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><circle cx="12" cy="12.5" r="1.3"/><circle cx="9" cy="15.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M12 13.8V20M12 18l-2.2-1.7M12 17.2l2.2-1.9"/></svg></button><button class="turn" style="display:none"></button><button class="gear" title="Her settings" aria-label="Her settings" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="addph" title="Add photos: Google Photos' picker, into her album" style="display:none">photos</button><button class="radiost on" title="Stop the radio" style="display:none">■ radio</button></div></div>
+    <div class="toggles"><button data-p="mic">mic</button><button class="getapp" title="Nina on your phone: scan the code" aria-label="Nina on your phone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 21H21v-3.5M17.5 17.5h.01"/></svg></button><button data-p="voice">voice</button><button class="home" title="Home" aria-label="Home" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M12 17.5l-2.3-2.2a1.4 1.4 0 0 1 2.3-1.7 1.4 1.4 0 0 1 2.3 1.7z"/></svg></button><button class="ha" title="Home Assistant: add and configure devices" aria-label="Home Assistant"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><circle cx="12" cy="12.5" r="1.3"/><circle cx="9" cy="15.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M12 13.8V20M12 18l-2.2-1.7M12 17.2l2.2-1.9"/></svg></button><button class="turn" style="display:none"></button><button class="gear" title="Her settings" aria-label="Her settings" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="addph" title="Add photos: Google Photos' picker, into her album" style="display:none">photos</button><button class="radiost on" title="Stop the radio" style="display:none">■ radio</button></div></div>
   <div class="pick" hidden><img alt="QR code: open Google Photos' picker"><div class="pickn"></div><button class="pickx" title="close the picker: nothing is added">Close</button></div>
   <div class="chat"></div>
   <div class="hint">Say “Nina”, or tap the mic.</div>
@@ -405,13 +411,8 @@ class NinaCard extends HTMLElement {
           });
         }
       }
-      { // her People card (nina-live docs/design/card-gestures.md): opened large; the button shown while some plugin provides
-        // contacts (render: her settings' plugins)
-        this.root.querySelector("button.people").addEventListener("click", async () => {
-          await import(new URL("nina-people-card.js", import.meta.url));
-          const { expand, card } = await EXPAND;
-          expand(card("nina-people-card", { expanded: true }));
-        });
+      { // no People button on her top bar (the user, 2026-12-17: never asked her for contacts; her People card stays in
+        // nina-people-card.js, her contacts tool in her Google plugin)
         // a touch on a thing on any of her cards (a "nina-gesture" event: {item: {skill, class, id, part}}, the reference
         // only) goes to her panel's gesture action: her host reads the item again and puts it before them, in silence
         // (nina-live app/gesture.go). Once per page, whichever of her cards is on it.
@@ -451,6 +452,7 @@ class NinaCard extends HTMLElement {
   // turnButton: portrait ⇄ landscape (her shell's switch), beside the gear: in a browser and in her app (the user,
   // 2026-12-03: a tablet whose sensor would not turn it; the device turning overrides the choice)
   turnButton() {
+    if (onPhone()) return; // a phone turns by itself: no switch on its top bar (the user, 2026-12-17)
     const turn = this.root.querySelector("button.turn"); // portrait ⇄ landscape, between ⌂ and the gear
     const drawTurn = () => {
       const up = window.__ninaShell?.upright?.();
@@ -1092,7 +1094,7 @@ class NinaCard extends HTMLElement {
   }
   render() {
     if (!this.root) return;
-    { const pb = this.root.querySelector("button.people"); if (pb) pb.hidden = !(hub.settings?.plugins || []).some((p) => p.provides?.contacts); }
+
     if (this.faceWait && this.faceKnown()) { clearTimeout(this.faceWait); this.faceWait = null; this.face(); } // her first face: who she is now
     const si = this.standIn(), want = si ? this.siKey(si) : null; // who is here: a stand-in's face (its attire's), or Nina's again
     const nm = this.root.querySelector(".name")?.firstChild; // and her name over it
