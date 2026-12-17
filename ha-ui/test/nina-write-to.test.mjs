@@ -37,3 +37,17 @@ test("CONTROL: Nina when no one stands in; another line in the hint is left as i
   held.c.writeWords();
   assert.match(held.h.textContent, /^I'm talking with someone else/);
 });
+
+// The mic's hint names whoever is on her microphone while her wake word listens; with it off, or not offered here,
+// the mic alone (nina-controller, 2026-12-17). CONTROL: a held terminal's line is left.
+const micHint = new Function(`${helpers}; return micHint;`)();
+const wakeHeard = new Function(`${helpers}; return wakeHeard;`)();
+test("mic hint: Say “Elio” while the wake word listens; Tap the mic. otherwise", () => {
+  assert.equal(micHint("Elio", true), "Say “Elio”, or tap the mic.");
+  assert.equal(micHint("Elio", false), "Tap the mic.");
+  assert.equal(wakeHeard({ choices: { wake_word: ["on"] }, prefs: {} }), true);
+  assert.equal(wakeHeard({ choices: { wake_word: ["on"] }, prefs: { wake_word: false } }), false, "switched off since");
+  assert.equal(wakeHeard({ choices: { wake_word: ["off"] }, prefs: { wake_word: true } }), true, "switched on since (at once)");
+  assert.equal(wakeHeard({ choices: {}, prefs: { wake_word: true } }), false, "CONTROL: not offered on this device");
+  assert.doesNotMatch(card, />Say “Nina”, or tap the mic\.</, "no fixed name in the markup");
+});

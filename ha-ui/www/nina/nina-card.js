@@ -57,6 +57,12 @@ const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p
 // the text box's words, to whoever is here (writeTo)
 function writePlaceholder(n) { return `Write to ${n}…`; }
 function writeHint(n) { return `Write to ${n} below.`; }
+// the mic's hint: the name on her microphone while her wake word listens this run (her panel's choices.wake_word
+// "on", the person's switch since), else the mic alone (nina-controller, 2026-12-17: "Say “Nina”" with Elio here, and
+// with no wake word at all)
+function micHint(n, wake) { return wake ? `Say “${n}”, or tap the mic.` : "Tap the mic."; }
+function wakeHeard(h) { const c = h?.choices?.wake_word; return !!c && (h.prefs?.wake_word ?? c[0] === "on"); }
+const MIC_HINT = /^(Say “.+”, or tap the mic\.|Tap the mic\.)$/;
 function onPhone(scr = globalThis.screen) { return !!scr && Math.min(scr.width, scr.height) < 600; }
 
 class NinaCard extends HTMLElement {
@@ -277,7 +283,7 @@ class NinaCard extends HTMLElement {
     <div class="toggles"><button data-p="mic">mic</button><button class="getapp" title="Nina on your phone: scan the code" aria-label="Nina on your phone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 21H21v-3.5M17.5 17.5h.01"/></svg></button><button data-p="voice">voice</button><button class="home" title="Home" aria-label="Home" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M12 17.5l-2.3-2.2a1.4 1.4 0 0 1 2.3-1.7 1.4 1.4 0 0 1 2.3 1.7z"/></svg></button><button class="ha" title="Home Assistant: add and configure devices" aria-label="Home Assistant"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><circle cx="12" cy="12.5" r="1.3"/><circle cx="9" cy="15.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M12 13.8V20M12 18l-2.2-1.7M12 17.2l2.2-1.9"/></svg></button><button class="turn" style="display:none"></button><button class="gear" title="Her settings" aria-label="Her settings" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="addph" title="Add photos: Google Photos' picker, into her album" style="display:none">photos</button><button class="radiost on" title="Stop the radio" style="display:none">■ radio</button></div></div>
   <div class="pick" hidden><img alt="QR code: open Google Photos' picker"><div class="pickn"></div><button class="pickx" title="close the picker: nothing is added">Close</button></div>
   <div class="chat"></div>
-  <div class="hint">Say “Nina”, or tap the mic.</div>
+  <div class="hint">${micHint("Nina", false)}</div>
   <form class="say" hidden><input placeholder="${writePlaceholder("Nina")}" enterkeyhint="send" autocomplete="off"><button>Send</button></form>
   <div class="credit" hidden>Claudia by anabology · AI-generated</div>
 </ha-card>`;
@@ -489,8 +495,12 @@ class NinaCard extends HTMLElement {
   // 2026-12-17: with Elio here it still said "Write to Nina…" and "Write to her below."; by name, no pronoun guessed)
   writeTo() { return this.standIn()?.said || "Nina"; }
   writeWords() {
-    if (!this.c.input || !this.root) return;
+    if (!this.root) return;
     const n = this.writeTo(), i = this.root.querySelector(".say input"), h = this.root.querySelector(".hint");
+    if (!this.c.input) { // no text box: the mic's hint, as it is now (not over another line)
+      if (h && (!h.textContent.trim() || MIC_HINT.test(h.textContent))) h.textContent = micHint(n, wakeHeard(hub));
+      return;
+    }
     if (i) i.placeholder = writePlaceholder(n);
     if (h && (!h.textContent.trim() || /^Write to .+ below\.$/.test(h.textContent))) h.textContent = writeHint(n); // not over another line
   }
@@ -1291,7 +1301,7 @@ class NinaCard extends HTMLElement {
       this.held = true;
     } else if (this.held) {
       this.held = false;
-      hint.textContent = this.c.input ? writeHint(this.writeTo()) : "Say “Nina”, or tap the mic.";
+      hint.textContent = this.c.input ? writeHint(this.writeTo()) : micHint(this.writeTo(), wakeHeard(hub));
     }
   }
 }
