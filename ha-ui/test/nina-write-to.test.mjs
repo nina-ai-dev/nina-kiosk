@@ -1,0 +1,39 @@
+// The text box writes to whoever is here (the user, 2026-12-17: with Elio standing in, it still said "Write to Nina…"
+// and "Write to her below."): the persona's name as written, in its placeholder and its hint; Nina's when no one
+// stands in. By name: no pronoun guessed. CONTROL: a line of another kind in the hint (a terminal on hold) is left.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const card = readFileSync(new URL("../www/nina/nina-card.js", import.meta.url), "utf8");
+const slice = (from, to) => { const a = card.indexOf(from); assert.ok(a >= 0, from); return card.slice(a, card.indexOf(to, a)); };
+const helpers = slice("function writePlaceholder(", "function onPhone(");
+const methods = slice("  writeTo() {", "  // standIn:");
+const make = new Function("hub", `${helpers}; return class { ${methods} standIn() { const ps = hub.personas, p = ps?.list?.find((x) => x.name === ps.active); return p && p.stands_in && p.face ? p : null; } };`);
+
+function cardWith(hub, hint = "") {
+  const C = make(hub), c = new C(), input = { placeholder: "" }, h = { textContent: hint };
+  c.c = { input: true };
+  c.root = { querySelector: (s) => (s === ".say input" ? input : s === ".hint" ? h : null) };
+  return { c, input, h };
+}
+
+test("with Elio standing in: Write to Elio…, Write to Elio below.", () => {
+  const hub = { personas: { active: "elio", list: [{ name: "elio", said: "Elio", stands_in: true, face: true }] } };
+  const { c, input, h } = cardWith(hub, "Write to Nina below.");
+  c.writeWords();
+  assert.equal(input.placeholder, "Write to Elio…");
+  assert.equal(h.textContent, "Write to Elio below.");
+  assert.doesNotMatch(card, /= "Write to her below\."|\? "Write to her below\."/, "no pronoun left in her words");
+  assert.doesNotMatch(card, /placeholder="Write to Nina…"/, "no fixed name in the text box");
+});
+
+test("CONTROL: Nina when no one stands in; another line in the hint is left as it is", () => {
+  const { c, input, h } = cardWith({ personas: { active: "nina", list: [{ name: "nina", said: "Nina", stands_in: false }] } }, "Write to Elio below.");
+  c.writeWords();
+  assert.equal(input.placeholder, "Write to Nina…");
+  assert.equal(h.textContent, "Write to Nina below.");
+  const held = cardWith({}, "I'm talking with someone else. Please wait: I'll be with you in a moment.");
+  held.c.writeWords();
+  assert.match(held.h.textContent, /^I'm talking with someone else/);
+});

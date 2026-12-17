@@ -54,6 +54,9 @@ const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p
 
 // onPhone: a phone's screen (its short side under 600 CSS px): her top bar has no portrait/landscape switch there (the
 // user, 2026-12-17), a phone turns by itself; a tablet keeps it (the user, 2026-12-03: a tablet that would not turn).
+// the text box's words, to whoever is here (writeTo)
+function writePlaceholder(n) { return `Write to ${n}…`; }
+function writeHint(n) { return `Write to ${n} below.`; }
 function onPhone(scr = globalThis.screen) { return !!scr && Math.min(scr.width, scr.height) < 600; }
 
 class NinaCard extends HTMLElement {
@@ -275,7 +278,7 @@ class NinaCard extends HTMLElement {
   <div class="pick" hidden><img alt="QR code: open Google Photos' picker"><div class="pickn"></div><button class="pickx" title="close the picker: nothing is added">Close</button></div>
   <div class="chat"></div>
   <div class="hint">Say “Nina”, or tap the mic.</div>
-  <form class="say" hidden><input placeholder="Write to Nina…" enterkeyhint="send" autocomplete="off"><button>Send</button></form>
+  <form class="say" hidden><input placeholder="${writePlaceholder("Nina")}" enterkeyhint="send" autocomplete="off"><button>Send</button></form>
   <div class="credit" hidden>Claudia by anabology · AI-generated</div>
 </ha-card>`;
       // her first face waits for who she is now (her mood's look, or a stand-in), so the page does not show one face and
@@ -286,7 +289,7 @@ class NinaCard extends HTMLElement {
       if (this.c.input) { // config input: true (her screen, remote): a line typed to her, as if said
         const f = this.root.querySelector(".say"), i = f.querySelector("input");
         f.hidden = false;
-        this.root.querySelector(".hint").textContent = "Write to her below.";
+        this.writeWords();
         f.addEventListener("submit", (e) => {
           e.preventDefault();
           const t = i.value.trim();
@@ -481,6 +484,15 @@ class NinaCard extends HTMLElement {
     if (this.c.face !== undefined || new URLSearchParams(location.search).get("persona")) return true;
     if (!hub.personas) return false;
     return !!(this.standIn() || hub.persona);
+  }
+  // writeTo: whom the text box writes to: the persona standing in now (its name as written), else Nina (the user,
+  // 2026-12-17: with Elio here it still said "Write to Nina…" and "Write to her below."; by name, no pronoun guessed)
+  writeTo() { return this.standIn()?.said || "Nina"; }
+  writeWords() {
+    if (!this.c.input || !this.root) return;
+    const n = this.writeTo(), i = this.root.querySelector(".say input"), h = this.root.querySelector(".hint");
+    if (i) i.placeholder = writePlaceholder(n);
+    if (h && (!h.textContent.trim() || /^Write to .+ below\.$/.test(h.textContent))) h.textContent = writeHint(n); // not over another line
   }
   // standIn: the persona standing in for Nina now (her panel's personas event), with a face of its own; null: Nina.
   standIn() {
@@ -1099,6 +1111,7 @@ class NinaCard extends HTMLElement {
     const si = this.standIn(), want = si ? this.siKey(si) : null; // who is here: a stand-in's face (its attire's), or Nina's again
     const nm = this.root.querySelector(".name .nm")?.firstChild; // and her name over it
     if (nm && nm.nodeType === 3 && (hub.personas || !this.faceWait)) nm.textContent = (si ? si.said : "Nina") + " "; // once who is here is known
+    this.writeWords(); // the text box: to whoever is here
     if (this.persona && want && this.persona !== want) this.swap(want);
     else if (this.persona?.startsWith("@") && !want) this.swap(hub.persona || "");
     else if (this.persona && !this.pinned && !want && hub.persona && hub.persona !== this.persona && this.names?.includes(hub.persona)) this.swap(hub.persona);
@@ -1278,7 +1291,7 @@ class NinaCard extends HTMLElement {
       this.held = true;
     } else if (this.held) {
       this.held = false;
-      hint.textContent = this.c.input ? "Write to her below." : "Say “Nina”, or tap the mic.";
+      hint.textContent = this.c.input ? writeHint(this.writeTo()) : "Say “Nina”, or tap the mic.";
     }
   }
 }
