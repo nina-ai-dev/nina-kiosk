@@ -54,13 +54,6 @@ const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p
 
 // onPhone: a phone's screen (its short side under 600 CSS px): her top bar has no portrait/landscape switch there (the
 // user, 2026-12-17), a phone turns by itself; a tablet keeps it (the user, 2026-12-03: a tablet that would not turn).
-// PHONE_LINE: a phone's top bar, two lines (the card's CSS has the same width); flagPlace: her report flag with her
-// buttons there, beside her name elsewhere (the user, 2026-12-17).
-const PHONE_LINE = "(max-width: 599px)";
-function flagPlace(root, phone) {
-  const fl = root.querySelector(".flag"), to = root.querySelector(phone ? ".toggles" : ".name");
-  if (fl && to && fl.parentNode !== to) to.append(fl);
-}
 function onPhone(scr = globalThis.screen) { return !!scr && Math.min(scr.width, scr.height) < 600; }
 
 class NinaCard extends HTMLElement {
@@ -193,19 +186,17 @@ class NinaCard extends HTMLElement {
   .orb.hearing { box-shadow: 0 0 0 6px rgba(201, 111, 46, .35); box-shadow: 0 0 0 6px color-mix(in srgb, var(--nina-orb, #c96f2e) 35%, transparent); }
   .orb.speaking { animation: breathe 1.2s ease-in-out infinite; }
   @keyframes breathe { 50% { box-shadow: 0 0 0 10px rgba(201, 111, 46, .25); box-shadow: 0 0 0 10px color-mix(in srgb, var(--nina-orb, #c96f2e) 25%, transparent); } }
-  /* her name and state keep room of their own (160px): where her buttons do not fit beside it they go under her name
-     (the user, 2026-12-17, a Pixel 7: flex 1 from 0 squeezed it to "h…" and her name ran under the mic) */
-  .who { flex: 1 1 160px; min-width: 0; }
-  .name { font-size: 1.25em; font-weight: 500; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* one row, on a phone as on a tablet (the user, 2026-12-17, final): her orb, her name and state, her buttons; her
+     name and state give way, cut with …, never her buttons over them (a Pixel 7: her name ran under the mic) */
+  .who { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  .name { font-size: 1.25em; font-weight: 500; color: var(--primary-text-color); display: flex; align-items: center; min-width: 0; }
+  .name .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } /* her name cut with …, her flag whole */
+  .name .flag { flex: none; }
   .state { color: var(--secondary-text-color); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line, a long note cut with … (its whole text its title) */
   .state.cloud::after { content: ""; display: inline-block; width: 1.05em; height: .75em; margin-left: .4em; vertical-align: -.05em; opacity: .8;
     background: currentColor; -webkit-mask: var(--nina-cloud) center / contain no-repeat; mask: var(--nina-cloud) center / contain no-repeat;
     --nina-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 3 24 18'%3E%3Cpath d='M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14a6 6 0 0 0 6 6h13a5 5 0 0 0 5-5c0-2.64-2.05-4.78-4.65-4.96Z'/%3E%3C/svg%3E"); }
-  .toggles { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-  /* a phone (the user, 2026-12-17, on 157): all her buttons on the first line, her report flag with them; her name and
-     state on the second; a tablet keeps one line */
-  @media (max-width: 599px) { .toggles { flex-basis: 100%; margin-left: 0; order: -1; } }
-  .toggles .flag { align-self: center; margin-left: 0; }
+  .toggles { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; flex: none; }
   /* fallbacks: on her own screen (shell.html) there is no Home Assistant theme, and the buttons had no
      background at all: on or off could not be told (the user, 2026-11-26) */
   button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer;
@@ -279,7 +270,7 @@ class NinaCard extends HTMLElement {
       <span class="scount"></span></div></div>
   <div class="dock"></div>
   <div class="top"><div class="orb asleep"></div>
-    <div class="who"><div class="name"> <span class="flag" hidden></span></div><div class="state">…</div></div>
+    <div class="who"><div class="name"><span class="nm"> </span><span class="flag" hidden></span></div><div class="state">…</div></div>
     <div class="toggles"><button data-p="mic">mic</button><button class="getapp" title="Nina on your phone: scan the code" aria-label="Nina on your phone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 21H21v-3.5M17.5 17.5h.01"/></svg></button><button data-p="voice">voice</button><button class="home" title="Home" aria-label="Home" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M12 17.5l-2.3-2.2a1.4 1.4 0 0 1 2.3-1.7 1.4 1.4 0 0 1 2.3 1.7z"/></svg></button><button class="ha" title="Home Assistant: add and configure devices" aria-label="Home Assistant"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><circle cx="12" cy="12.5" r="1.3"/><circle cx="9" cy="15.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M12 13.8V20M12 18l-2.2-1.7M12 17.2l2.2-1.9"/></svg></button><button class="turn" style="display:none"></button><button class="gear" title="Her settings" aria-label="Her settings" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="addph" title="Add photos: Google Photos' picker, into her album" style="display:none">photos</button><button class="radiost on" title="Stop the radio" style="display:none">■ radio</button></div></div>
   <div class="pick" hidden><img alt="QR code: open Google Photos' picker"><div class="pickn"></div><button class="pickx" title="close the picker: nothing is added">Close</button></div>
   <div class="chat"></div>
@@ -322,12 +313,6 @@ class NinaCard extends HTMLElement {
       // ⚑: what surprised her (asked as if typed: she answers with the explain tool's SURPRISES)
       this.root.querySelector(".flag").addEventListener("click", () =>
         this.api("/api/do", { action: "type", arg: "What surprised you?" }).catch(() => {}));
-      { // on a phone her report flag goes with her buttons (the first line), else beside her name: the same rule as the
-        // phone's lines (phoneLine)
-        const mq = globalThis.matchMedia?.(PHONE_LINE);
-        const place = () => flagPlace(this.root, !!mq?.matches);
-        place(); mq?.addEventListener?.("change", place);
-      }
       { // her orb, her wake indicator: a click or a tap wakes her, as someone stepping up does (the user, 2026-12-05:
         // it opened a second Nina card, not wanted); she sleeps again if nobody speaks to her
         const orb = this.root.querySelector(".orb");
@@ -1112,7 +1097,7 @@ class NinaCard extends HTMLElement {
 
     if (this.faceWait && this.faceKnown()) { clearTimeout(this.faceWait); this.faceWait = null; this.face(); } // her first face: who she is now
     const si = this.standIn(), want = si ? this.siKey(si) : null; // who is here: a stand-in's face (its attire's), or Nina's again
-    const nm = this.root.querySelector(".name")?.firstChild; // and her name over it
+    const nm = this.root.querySelector(".name .nm")?.firstChild; // and her name over it
     if (nm && nm.nodeType === 3 && (hub.personas || !this.faceWait)) nm.textContent = (si ? si.said : "Nina") + " "; // once who is here is known
     if (this.persona && want && this.persona !== want) this.swap(want);
     else if (this.persona?.startsWith("@") && !want) this.swap(hub.persona || "");
