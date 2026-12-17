@@ -182,8 +182,10 @@ class NinaCard extends HTMLElement {
   .orb.hearing { box-shadow: 0 0 0 6px rgba(201, 111, 46, .35); box-shadow: 0 0 0 6px color-mix(in srgb, var(--nina-orb, #c96f2e) 35%, transparent); }
   .orb.speaking { animation: breathe 1.2s ease-in-out infinite; }
   @keyframes breathe { 50% { box-shadow: 0 0 0 10px rgba(201, 111, 46, .25); box-shadow: 0 0 0 10px color-mix(in srgb, var(--nina-orb, #c96f2e) 25%, transparent); } }
-  .who { flex: 1; min-width: 0; }
-  .name { font-size: 1.25em; font-weight: 500; color: var(--primary-text-color); }
+  /* her name and state keep room of their own (160px): where her buttons do not fit beside it they go under her name
+     (the user, 2026-12-17, a Pixel 7: flex 1 from 0 squeezed it to "h…" and her name ran under the mic) */
+  .who { flex: 1 1 160px; min-width: 0; }
+  .name { font-size: 1.25em; font-weight: 500; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .state { color: var(--secondary-text-color); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line, a long note cut with … (its whole text its title) */
   .state.cloud::after { content: ""; display: inline-block; width: 1.05em; height: .75em; margin-left: .4em; vertical-align: -.05em; opacity: .8;
     background: currentColor; -webkit-mask: var(--nina-cloud) center / contain no-repeat; mask: var(--nina-cloud) center / contain no-repeat;
