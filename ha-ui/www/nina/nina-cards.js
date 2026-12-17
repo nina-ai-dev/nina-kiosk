@@ -1231,6 +1231,7 @@ class NinaSetupCard extends NinaBase {
                         background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 7px 10px; }
       .res { margin: 6px 0; font-size: .92em; } .res.ok { color: #9fd49a; } .res.bad { color: #f2a08c; }
       .res .hint { color: rgba(255,255,255,.85); margin-top: 3px; }
+      .res button.go { margin-top: 8px; background: #d97757; } /* the way on (a page where the person fixes it) */
       button.next.go { background: #d97757; color: #fff; } /* signed in: Next, the one thing to press */
       .qr { display: none; text-align: center; margin: 8px 0; } .qr img { width: 220px; height: 220px; background: #fff; padding: 10px; border-radius: 12px; }
       .acts { flex-wrap: wrap; } .foot { flex-wrap: wrap; } .foot label { width: auto; display: flex; gap: 6px; align-items: center; }
@@ -1495,6 +1496,13 @@ class NinaSetupCard extends NinaBase {
       const d = document.createElement("div"); d.textContent = (r.ok ? "✓ " : "✗ ") + (r.detail || ""); res.appendChild(d);
       if (r.hint && !r.ok) { const h = document.createElement("div"); h.className = "hint"; h.textContent = r.hint; res.appendChild(h); }
     }
+    const ra = resultActions(r); // a failure the person fixes on a page: its button with the result, Check's own words
+    if (ra.open) {
+      const b = document.createElement("button"); b.className = "go"; b.textContent = ra.openTitle + " ↗";
+      b.addEventListener("click", () => this.open(ra.open)); res.appendChild(b);
+      q(".open").style.display = "none"; // not a second, unnamed one
+    }
+    q(".check").textContent = ra.check;
     if (c) { // the sign-in step: its button alone, then the tick and Next alone (signinActions)
       const s = signinActions(c, r);
       q(".in.signin").style.display = s.signin ? "" : "none";
@@ -1502,6 +1510,13 @@ class NinaSetupCard extends NinaBase {
       q(".next").classList.toggle("go", s.go);
     }
   }
+}
+
+// resultActions: what a step's result offers (nina-controller, 2026-12-17: Google Cloud's terms, every new account:
+// a way on). open: the page where the person does what its hint asks ("" none); check: the words of Check.
+function resultActions(r) {
+  const fix = !!(r && !r.ok);
+  return { open: fix && r.open ? r.open : "", openTitle: (fix && r.open_title) || "Open the page", check: (fix && r.retry) || "Check" };
 }
 
 // ---- her task models: where her tasks (and her WhatsApp answers) think (2026-11-26; the user, 2026-12-05) ----
