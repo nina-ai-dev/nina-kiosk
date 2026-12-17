@@ -10,6 +10,7 @@
   h1 { font-weight: 600; font-size: 1.3em; margin: 0; flex: 1; }
   a.back { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px; border-radius: 999px; background: #d97757;
            color: #fff; text-decoration: none; font-weight: 500; }
+  a.back[hidden] { display: none; }
   a.back::before { content: ""; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffd9a8, #c96f2e); }
 </style>
 <script>globalThis.NINA_PANEL = location.origin; // this page is her panel's: its cards talk to it, whatever its port (never another Nina's on 8770)</script>
@@ -21,12 +22,23 @@
 </script>
 <script type="module" src="nina-cards.js"></script>
 </head><body><main>
-<header><h1>Nina: her setup</h1><a class="back" href="shell.html" title="Her own screen">Back to Nina</a></header>
+<header><h1>Nina: her setup</h1><a class="back" href="shell.html" title="Her own screen" hidden>Back to Nina</a></header>
 <script type="module">
   // as Home Assistant does: the card configured, then put on the page
   await customElements.whenDefined("nina-setup-card");
   const c = document.createElement("nina-setup-card");
   c.setConfig({ expanded: true, list_height: "none" });
+  // "Back to Nina" only when nothing brings her back (the user, 2026-12-17: it stayed after her setup, though her app
+  // comes back by itself): not while a step is open, not while she restarts (her screen comes back by itself); after
+  // her setup with no restart, or a restart not back in 45 s, it shows
+  const back = document.querySelector("a.back");
+  let stale = 0;
+  c.addEventListener("nina-setup-state", (e) => {
+    const { active, restarting } = e.detail;
+    clearTimeout(stale);
+    if (restarting) { back.hidden = true; stale = setTimeout(() => { back.hidden = false; }, 45000); return; }
+    back.hidden = active;
+  });
   document.querySelector("main").appendChild(c);
 </script>
 </main></body></html>

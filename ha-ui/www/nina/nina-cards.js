@@ -1211,6 +1211,14 @@ class NinaWhatsAppCard extends NinaBase {
 // what to do there word for word (the narration goes on while the person is in that tab), the step's check
 // proves it before Next; no step is skipped (Back, Check, Next; a guide not wanted is closed). A key is pasted here, checked, then kept
 // (chmod 600, the old one beside it); nothing secret comes back to this page (nina-live setup/).
+// signinActions: what a setup step shows of its Sign in and its Next (the user, 2026-12-17: signed in, the same
+// "Sign in with Google" was still there beside Next, so it was pressed again). The sign-in step: before it, its button
+// alone; signed in, the tick and Next alone, in her colour (go). Any other step: Next as always.
+function signinActions(c, r) {
+  const on = c?.input === "signin", signed = on && !!r?.ok;
+  return { signin: on && !signed, next: !on || signed, go: signed };
+}
+
 class NinaSetupCard extends NinaBase {
   get css() {
     return `
@@ -1223,6 +1231,7 @@ class NinaSetupCard extends NinaBase {
                         background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 7px 10px; }
       .res { margin: 6px 0; font-size: .92em; } .res.ok { color: #9fd49a; } .res.bad { color: #f2a08c; }
       .res .hint { color: rgba(255,255,255,.85); margin-top: 3px; }
+      button.next.go { background: #d97757; color: #fff; } /* signed in: Next, the one thing to press */
       .qr { display: none; text-align: center; margin: 8px 0; } .qr img { width: 220px; height: 220px; background: #fff; padding: 10px; border-radius: 12px; }
       .acts { flex-wrap: wrap; } .foot { flex-wrap: wrap; } .foot label { width: auto; display: flex; gap: 6px; align-items: center; }
       .svcs .g { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: .92em; cursor: pointer; }
@@ -1391,6 +1400,9 @@ class NinaSetupCard extends NinaBase {
       this.restarting = true; this.wentDown = false;
       q(".msg").textContent = "restarting: back in a few seconds";
     }
+    // her setup page's "Back to Nina": how her setup stands (setup.html shows it only when nothing brings her back)
+    this.dispatchEvent(new CustomEvent("nina-setup-state", { bubbles: true, composed: true,
+      detail: { active: !!v.active, restarting: !!this.restarting } }));
     // the integrations: what each gives her, whether it works, Add
     const box = q(".ints"); box.replaceChildren();
     const ok = Object.fromEntries((v.integrations || []).map((i) => [i.id, i.status?.ok]));
@@ -1482,6 +1494,12 @@ class NinaSetupCard extends NinaBase {
     if (r) {
       const d = document.createElement("div"); d.textContent = (r.ok ? "✓ " : "✗ ") + (r.detail || ""); res.appendChild(d);
       if (r.hint && !r.ok) { const h = document.createElement("div"); h.className = "hint"; h.textContent = r.hint; res.appendChild(h); }
+    }
+    if (c) { // the sign-in step: its button alone, then the tick and Next alone (signinActions)
+      const s = signinActions(c, r);
+      q(".in.signin").style.display = s.signin ? "" : "none";
+      q(".next").style.display = s.next ? "" : "none";
+      q(".next").classList.toggle("go", s.go);
     }
   }
 }
