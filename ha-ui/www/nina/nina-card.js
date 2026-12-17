@@ -54,6 +54,13 @@ const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p
 
 // onPhone: a phone's screen (its short side under 600 CSS px): her top bar has no portrait/landscape switch there (the
 // user, 2026-12-17), a phone turns by itself; a tablet keeps it (the user, 2026-12-03: a tablet that would not turn).
+// PHONE_LINE: a phone's top bar, two lines (the card's CSS has the same width); flagPlace: her report flag with her
+// buttons there, beside her name elsewhere (the user, 2026-12-17).
+const PHONE_LINE = "(max-width: 599px)";
+function flagPlace(root, phone) {
+  const fl = root.querySelector(".flag"), to = root.querySelector(phone ? ".toggles" : ".name");
+  if (fl && to && fl.parentNode !== to) to.append(fl);
+}
 function onPhone(scr = globalThis.screen) { return !!scr && Math.min(scr.width, scr.height) < 600; }
 
 class NinaCard extends HTMLElement {
@@ -195,8 +202,10 @@ class NinaCard extends HTMLElement {
     background: currentColor; -webkit-mask: var(--nina-cloud) center / contain no-repeat; mask: var(--nina-cloud) center / contain no-repeat;
     --nina-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 3 24 18'%3E%3Cpath d='M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14a6 6 0 0 0 6 6h13a5 5 0 0 0 5-5c0-2.64-2.05-4.78-4.65-4.96Z'/%3E%3C/svg%3E"); }
   .toggles { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-  /* a phone (the user, 2026-12-17): her name and state on the first line, all her buttons on a second line of their own */
-  @media (max-width: 599px) { .toggles { flex-basis: 100%; margin-left: 0; } }
+  /* a phone (the user, 2026-12-17, on 157): all her buttons on the first line, her report flag with them; her name and
+     state on the second; a tablet keeps one line */
+  @media (max-width: 599px) { .toggles { flex-basis: 100%; margin-left: 0; order: -1; } }
+  .toggles .flag { align-self: center; margin-left: 0; }
   /* fallbacks: on her own screen (shell.html) there is no Home Assistant theme, and the buttons had no
      background at all: on or off could not be told (the user, 2026-11-26) */
   button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer;
@@ -313,6 +322,12 @@ class NinaCard extends HTMLElement {
       // ⚑: what surprised her (asked as if typed: she answers with the explain tool's SURPRISES)
       this.root.querySelector(".flag").addEventListener("click", () =>
         this.api("/api/do", { action: "type", arg: "What surprised you?" }).catch(() => {}));
+      { // on a phone her report flag goes with her buttons (the first line), else beside her name: the same rule as the
+        // phone's lines (phoneLine)
+        const mq = globalThis.matchMedia?.(PHONE_LINE);
+        const place = () => flagPlace(this.root, !!mq?.matches);
+        place(); mq?.addEventListener?.("change", place);
+      }
       { // her orb, her wake indicator: a click or a tap wakes her, as someone stepping up does (the user, 2026-12-05:
         // it opened a second Nina card, not wanted); she sleeps again if nobody speaks to her
         const orb = this.root.querySelector(".orb");

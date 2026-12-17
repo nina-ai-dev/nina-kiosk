@@ -21,10 +21,29 @@ test("her name never runs over her buttons: one line, cut with …", () => {
 
 // The user, 2026-12-17, on 156: on a phone her buttons always on a line of their own; no People button, and no
 // portrait/landscape switch on a phone (a tablet keeps it: the user, 2026-12-03).
-test("a phone: all her buttons on a second line of their own", () => {
+test("a phone: all her buttons on the first line of their own, her name and state on the second (157: swapped)", () => {
   const m = card.match(/@media \(max-width: 599px\) \{ \.toggles \{([^}]*)\} \}/);
   assert.ok(m, "a phone's rule for her buttons");
   assert.match(m[1], /flex-basis:\s*100%/);
+  assert.match(m[1], /order:\s*-1/, "her buttons first");
+  assert.match(card, /const PHONE_LINE = "\(max-width: 599px\)"/, "the flag's rule is the lines' rule");
+});
+
+// her report flag: with her buttons on a phone, beside her name elsewhere
+const f2 = card.indexOf("function flagPlace("), t2 = card.indexOf("\n}\n", f2) + 2;
+const flagPlace = new Function(card.slice(f2, t2) + "; return flagPlace;")();
+const fake = () => {
+  const node = (n) => ({ n, kids: [], parentNode: null, append(k) { if (k.parentNode) k.parentNode.kids = k.parentNode.kids.filter((x) => x !== k); k.parentNode = this; this.kids.push(k); } });
+  const name = node("name"), toggles = node("toggles"), flag = node("flag");
+  name.append(flag);
+  return { name, toggles, flag, root: { querySelector: (q) => ({ ".flag": flag, ".name": name, ".toggles": toggles })[q] } };
+};
+test("her report flag goes with her buttons on a phone, back beside her name on a tablet", () => {
+  const d = fake();
+  flagPlace(d.root, true); assert.equal(d.flag.parentNode, d.toggles);
+  flagPlace(d.root, true); assert.equal(d.toggles.kids.length, 1, "placed once");
+  flagPlace(d.root, false); assert.equal(d.flag.parentNode, d.name);
+  assert.equal(d.toggles.kids.length, 0);
 });
 
 test("no People button on her top bar", () => {
