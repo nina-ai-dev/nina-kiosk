@@ -36,7 +36,7 @@ class NinaSettingsCard extends NinaBase {
     const el = this.frame("explain", 2, "mdi:account-cog", "Nina", "her look and her temperament");
     el.innerHTML = `
       <div class="row"><label>Her look</label><select class="persona"><option value="auto">automatic (her temperament)</option></select></div>
-      <div class="row wake" style="display:none"><label>Wake word</label><label class="note" style="flex:1"><input type="checkbox" class="wakew"> she sleeps until she hears "Nina" (only then is she listening to the cloud)</label><button class="ghost wakerst" style="display:none">Restart her</button></div>
+      <div class="row wake" style="display:none"><label>Wake word</label><label class="note" style="flex:1"><input type="checkbox" class="wakew"> she sleeps until she hears “Hey <span class="wkname">Nina</span>” (only then is she listening to the cloud)</label><button class="ghost wakerst" style="display:none">Restart her</button></div>
       <div class="row noisef" style="display:none"><label>Noise filter</label><label class="note" style="flex:1"><input type="checkbox" class="noisew"> taps, clicks and typing never reach her: only a voice does</label></div>
       <div class="row"><label>Do not disturb</label><label class="note" style="flex:1"><input type="checkbox" class="dndw"> she keeps plain things to herself; anything urgent is still told</label><span class="note dndnow"></span></div>
       <div class="dndspans"></div>
@@ -61,6 +61,7 @@ class NinaSettingsCard extends NinaBase {
       // the wake word: offered where this device hears her name itself (choices.wake_word: this start's on/off)
       const wk = s.choices?.wake_word;
       q(".wake").style.display = wk ? "" : "none";
+      { const wn = q(".wkname"); if (wn && !wn.dataset.follows) { wn.dataset.follows = "1"; follow(wn, (n) => { wn.textContent = n; }); } } // whoever is here
       if (wk) { q(".wakew").checked = !!s.prefs?.wake_word; q(".wakerst").style.display = !!s.prefs?.wake_word !== (wk[0] === "on") ? "" : "none"; }
       // the noise filter: offered where this device has its voice detector (choices.noise_filter), switched at once
       q(".noisef").style.display = s.choices?.noise_filter ? "" : "none";

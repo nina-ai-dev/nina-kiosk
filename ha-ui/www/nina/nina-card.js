@@ -60,8 +60,9 @@ function writePlaceholder(n) { return `Write to ${n}…`; }
 function writeHint(n) { return `Write to ${n} below.`; }
 // the mic's hint: the name on her microphone while her wake word listens this run (her panel's choices.wake_word
 // "on", the person's switch since), else the mic alone (nina-controller, 2026-12-17: "Say “Nina”" with Elio here, and
-// with no wake word at all)
-function micHint(n, wake) { return wake ? `Say “${n}”, or tap the mic.` : "Tap the mic."; }
+// with no wake word at all). "Hey" before the name (the user, 2026-12-18): on a phone a bare name loses its start after
+// quiet (the Pixel, call-mode mic: "Nina." woke 0-1 of 4, "Hey Nina." 3 of 4); the word before it takes the loss
+function micHint(n, wake) { return wake ? `Say “Hey ${n}”, or tap the mic.` : "Tap the mic."; }
 function wakeHeard(h) { const c = h?.choices?.wake_word; return !!c && (h.prefs?.wake_word ?? c[0] === "on"); }
 const MIC_HINT = /^(Say “.+”, or tap the mic\.|Tap the mic\.)$/;
 function onPhone(scr = globalThis.screen) { return !!scr && Math.min(scr.width, scr.height) < 600; }
