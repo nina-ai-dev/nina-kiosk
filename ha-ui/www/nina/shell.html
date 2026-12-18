@@ -64,36 +64,11 @@
      seeing someone, lifts it. This HDMI screen cannot be powered off (it reconnects and the compositor lights it again) */
   #dark { position: fixed; inset: 0; z-index: 1000; background: #000; cursor: none; display: none; }
   #dark.on { display: block; }
-  /* her question before a held call (nina-live core/confirm.go: a share, a trash a provider asks the person to confirm):
-     on every screen, above her pages and the dark, until a person answers or it lapses (two minutes) */
-  #confirm { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%); z-index: 1001; display: none;
-    width: min(92vw, 34rem); background: rgba(20,20,24,.96); color: #fff; border-radius: 18px; padding: 18px 20px;
-    font: 500 1.05rem/1.4 system-ui, sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-  #confirm.on { display: block; }
-  #confirm .q { margin: 0 0 14px; overflow-wrap: anywhere; }
-  #confirm .row { display: flex; gap: 10px; }
-  #confirm button { flex: 1; font: 600 1.05rem system-ui, sans-serif; padding: 12px 0; border-radius: 12px; border: 0;
-    background: #3a3a44; color: #fff; cursor: pointer; }
-  #confirm button.yes { background: #2f7d4f; }
-  #confirm button.no { background: #8a3434; }
-  /* which one (nina-live core/which.go): a tool found several for what the person said (two people of one name, an
-     address close to two contacts); every screen shows them, a touch on one is the person's choice (choice_answer), and
-     her plan's ways the same; the newest card only, under her question before a held call */
-  #choices { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%); z-index: 1000; display: none;
-    width: min(92vw, 34rem); max-height: 70vh; overflow-y: auto; background: rgba(20,20,24,.96); color: #fff;
-    border-radius: 18px; padding: 18px 20px; font: 500 1.05rem/1.4 system-ui, sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-  #choices.on { display: block; }
-  #choices .q { margin: 0 0 12px; overflow-wrap: anywhere; }
-  #choices button { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 12px 14px; border: 0;
-    border-radius: 12px; background: #2d3a52; color: #fff; font: 600 1.05rem system-ui, sans-serif; cursor: pointer; }
-  #choices button small { display: block; font-weight: 400; opacity: .8; overflow-wrap: anywhere; }
-  #choices button.none { background: #3a3a44; text-align: center; }
+  /* her questions (a held call's, which one, her plan's ways, her director's choices) are cards in her chat on every
+     screen (nina-choice.js, her panel's "card" event); the overlays here are retired with it (choice-cards step 2) */
 </style></head>
 <body>
   <div id="dark"></div>
-  <div id="confirm" role="alertdialog" aria-live="assertive"><p class="q"></p><div class="row">
-    <button class="yes" data-c="yes">Yes</button><button class="no" data-c="no">No</button><button data-c="always">Always</button></div></div>
-  <div id="choices" role="dialog" aria-live="polite"><p class="q"></p><div class="opts"></div></div>
   <div id="nina"></div>
   <div id="side">
     <div id="wait"><div class="time" id="time"></div><div id="date"></div><div id="msg">Nina is waking up…</div></div>
@@ -330,62 +305,8 @@
       if (e.ev === "ui" && (e.mode === "ha" || e.mode === "nina")) mode(e.mode);
       // dark and lit: the kiosk's own screen only (this machine's browser), never a phone's or another's
       if (e.ev === "ui" && (e.mode === "dark" || e.mode === "lit") && KIOSK) e.mode === "dark" ? dark() : lit();
-      if (e.ev === "confirm") confirmCards(e.cards || []);
-      if (e.ev === "choices") choiceCards(e.cards || []);
-    });
-    // her questions before a held call: the newest open one shown, a tap is the person's answer (panel confirm_answer)
-    const cf = document.getElementById("confirm");
-    let cfCard = "";
-    function confirmCards(cards) {
-      const c = cards[cards.length - 1];
-      cfCard = c ? c.id : "";
-      if (!c) { cf.classList.remove("on"); return; }
-      const what = (c.premises || []).find((p) => p.startsWith("may I ")) || "May I go on?";
-      cf.querySelector(".q").textContent = what.charAt(0).toUpperCase() + what.slice(1) + "?";
-      cf.classList.add("on");
-      lit(); // a question is for a person to see
-    }
-    cf.addEventListener("click", (ev) => {
-      const choice = ev.target?.dataset?.c;
-      if (!choice || !cfCard) return;
-      const card = cfCard;
-      cf.classList.remove("on");
-      fetch(`${location.origin}/api/do`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "confirm_answer", arg: JSON.stringify({ card, choice }) }) }).catch(() => {});
-    });
-    // which one of several, and her plan's ways: the newest card; a touch on an option is the person's choice
-    const ch = document.getElementById("choices");
-    let chCard = null;
-    function choiceCards(cards) {
-      const c = cards[cards.length - 1];
-      chCard = c || null;
-      if (!c) { ch.classList.remove("on"); return; }
-      const what = (c.premises || [])[0] || "";
-      const q = c.id === "which" ? (what.split(": ").slice(1).join(": ") || "which one") : "which way";
-      ch.querySelector(".q").textContent = q.charAt(0).toUpperCase() + q.slice(1) + "?";
-      const opts = ch.querySelector(".opts");
-      opts.textContent = "";
-      for (const o of c.options || []) {
-        const b = document.createElement("button");
-        const [label, ...rest] = c.id === "which" ? (o.meaning || o.id).split(", ") : [o.meaning || o.id];
-        b.textContent = label;
-        if (rest.length) { const sm = document.createElement("small"); sm.textContent = rest.join(", "); b.appendChild(sm); }
-        b.dataset.o = o.id;
-        opts.appendChild(b);
-      }
-      const none = document.createElement("button");
-      none.className = "none"; none.textContent = "None of these"; none.dataset.o = "none";
-      opts.appendChild(none);
-      ch.classList.add("on");
-      lit(); // a question is for a person to see
-    }
-    ch.addEventListener("click", (ev) => {
-      const o = ev.target?.closest?.("button")?.dataset?.o;
-      if (!o || !chCard) return;
-      const { id: card, generation } = chCard;
-      ch.classList.remove("on");
-      fetch(`${location.origin}/api/do`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "choice_answer", arg: JSON.stringify({ card, generation, option: o }) }) }).catch(() => {});
+      // a question asked (a card opened in her chat): for a person to see: the screen lit, her screen up over a full page
+      if (e.ev === "card" && e.card?.state === "open") { lit(); if (document.body.classList.contains("ha")) mode("nina"); }
     });
     document.getElementById("dark").addEventListener("click", () => lit()); // a tap lights it
     function dark() { document.getElementById("dark").classList.add("on"); }

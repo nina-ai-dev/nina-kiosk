@@ -9,6 +9,7 @@
 //           the weather), for her screen's card (config shared: her shell's)
 //   remote  this device's own microphone and speaker (a screen away from her: the place, never the layout)
 
+import { upsert } from "./nina-choice.js"; // her choice cards in the chat
 import { who, told, isHerName } from "./nina-who.js";
 import { hushKeeper } from "./nina-hush.js";
 
@@ -69,7 +70,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
       } else this.msgs = this.msgs.filter((m) => m !== this.cur); // nothing shown yet: no empty bubble left behind
       this.cur = null;
     }
-    if (!this.cur) { this.cur = { cls: "user", text: "", parts: [], t: Date.now(), live: true }; this.msgs.push(this.cur); if (this.msgs.length > 50) this.msgs.shift(); }
+    if (!this.cur) { this.cur = { cls: "user", text: "", parts: [], t: Date.now(), live: true }; this.msgs.push(this.cur); this.trim(); }
     let p = this.cur.parts.find((x) => x.seq === seq);
     if (!p) { p = { seq, text: "", final: false }; this.cur.parts.push(p); }
     return p;
@@ -98,11 +99,19 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     }
     this.emit();
   },
+  // trim: the chat's last 50, an open card kept however old (it is still asked)
+  trim() {
+    while (this.msgs.length > 50) {
+      const i = this.msgs.findIndex((m) => !(m.card && m.card.state === "open"));
+      if (i < 0) break;
+      this.msgs.splice(i, 1);
+    }
+  },
   add(cls, text) {
     if (!text || !text.trim()) return null;
     const m = { cls, text: text.trim(), t: Date.now() };
     this.msgs.push(m);
-    if (this.msgs.length > 50) this.msgs.shift();
+    this.trim();
     this.emit();
     return m;
   },
@@ -117,6 +126,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
         if (x) msgs.push({ cls: "user", text: x, t });
       } else if (e.ev === "reply_done" && String(e.said || "").trim()) msgs.push({ cls: "nina", text: e.said.trim(), t });
       else if (e.ev === "explanation" && String(e.text || "").trim()) msgs.push({ cls: "nina", text: e.text.trim(), t });
+      else if (e.ev === "card" && e.card) upsert(msgs, e.card, t); // a card asked, then its close: one entry, its last state
     }
     this.msgs = msgs.slice(-50);
     this.emit();
@@ -212,6 +222,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
                 "the photos were not added: " + (e.error || e.state) };
             this.emit(); break;
           case "typed": this.add("user", e.text); break;
+          case "card": if (e.card) { upsert(this.msgs, e.card); this.trim(); this.emit(); } break; // her choice cards (nina-choice.js)
           case "presence": // her core's presence change (nina-live core.Presence): the screen's own where no viewer sensor tells it
             // (Nina Pocket: the camera's Sight; the maintainer, 2026-12-16: motion makes her face look up)
             if (this.presence?.seen !== "sensor") { this.presence = { present: e.kind !== "left", near: e.kind === "near", inReach: false, seen: "stream" }; this.emit(); }

@@ -40,6 +40,7 @@ const EXPAND = import(new URL(`nina-expand.js?v=m${Math.floor(Date.now() / 60000
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
 import { hub, remote } from "./nina-presenter.js";
+import { cardHTML, tapOf, CHOICE_CSS } from "./nina-choice.js";
 import { who } from "./nina-who.js";
 import { youTube, mediaElements } from "./nina-hush.js";
 const ASSETS = new URL(".", import.meta.url).pathname;
@@ -84,7 +85,7 @@ class NinaCard extends HTMLElement {
       this.root = this.attachShadow({ mode: "open" });
       this.root.innerHTML = `
 <style>
-  :host { display: block; }
+  :host { display: block; }${CHOICE_CSS}
   ha-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; height: 100%; box-sizing: border-box;
             position: relative; overflow: hidden; }
   ha-card > :not(.face) { position: relative; z-index: 1; }
@@ -1177,11 +1178,12 @@ class NinaCard extends HTMLElement {
       }
       if (hub.pickNote && Date.now() - hub.pickNote.at < 8000) this.state(hub.pickNote.text); }
     const max = this.c.message_max_age * 1000;
-    const msgs = hub.msgs.filter((m) => !max || Date.now() - m.t <= max).slice(-this.c.max_messages);
+    const msgs = hub.msgs.filter((m) => !max || Date.now() - m.t <= max || (m.card && m.card.state === "open")).slice(-this.c.max_messages);
     const chat = this.root.querySelector(".chat");
     const bubble = (m) => {
       const b = document.createElement("div");
       b.className = "b " + m.cls + (m.live ? " live" : "");
+      if (m.card) { b.innerHTML = cardHTML(m.card, m.more); return b; } // a choice card (nina-choice.js)
       if (!m.parts) { b.textContent = m.text; return b; }
       m.parts.filter((p) => p.text).forEach((p, i) => { // the utterances as the endpointer split them
         if (i) { const c = document.createElement("span"); c.className = "cut"; c.title = "a pause: the utterance split here"; b.appendChild(c); }
@@ -1189,7 +1191,23 @@ class NinaCard extends HTMLElement {
       });
       return b;
     };
-    const nodes = msgs.filter((m) => !m.parts || m.parts.some((p) => p.text)).map(bubble);
+    if (!chat.choiceTaps) { // a tap on a choice card: its card, generation and option to her panel; nothing read
+      chat.choiceTaps = true;
+      chat.addEventListener("click", (ev) => {
+        const btn = ev.target.closest?.("button[data-act]"), el = btn?.closest(".choice");
+        if (!btn || !el || btn.disabled) return;
+        const m = hub.msgs.find((x) => x.card && x.card.card === el.dataset.card && x.card.generation === el.dataset.gen);
+        if (!m) return;
+        if (btn.dataset.act === "more") { m.more = true; hub.emit(); return; }
+        const tap = tapOf(m.card, btn.dataset.act, btn.dataset.opt);
+        if (!tap) return;
+        btn.classList.add("busy"); // until her panel's view says what came of it
+        this.api("/api/do", { action: tap.action, arg: JSON.stringify(tap.arg) })
+          .then((r) => { if (r?.error) throw new Error(r.error); })
+          .catch((err) => { btn.classList.remove("busy"); this.state(String(err?.message || err || "not taken")); });
+      });
+    }
+    const nodes = msgs.filter((m) => m.card || !m.parts || m.parts.some((p) => p.text)).map(bubble);
     // the dots: not in her app (its state line says it, and their animation kept her screen repainting)
     if (hub.listening != null && hub.status?.awake !== false && !window.NinaApp) { const d = document.createElement("div"); d.className = "b listening"; d.title = "listening"; nodes.push(d); }
     chat.replaceChildren(...nodes);
