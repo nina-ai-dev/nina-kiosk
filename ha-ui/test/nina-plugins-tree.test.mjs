@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("../www/nina/nina-cards.js", import.meta.url), "utf8");
 const part = src.slice(src.indexOf("function pluginTree("), src.indexOf("//   type: custom:nina-plugins-card"));
-const { pluginTree, pluginTally } = new Function(`${part}; return { pluginTree, pluginTally };`)();
+const { pluginTree, pluginTally, installedState } = new Function(`${part}; return { pluginTree, pluginTally, installedState };`)();
 const P = (name, category, over) => ({ name, category, ...over });
 const CATS = [{ name: "persons", title: "Persons", description: "who stands in" }, { name: "skills", title: "Skills", groups: [{ name: "home", title: "Home" }] },
   { name: "services", title: "Services", groups: [{ name: "google", title: "Google" }, { name: "information", title: "Information" }] }, { name: "empty", title: "Empty" }];
@@ -35,4 +35,16 @@ test("a closed branch says how many are in use, what has an update and what is n
   const inst = new Map([["a", { version: "1", state: "ready" }], ["b", { off: true }], ["c", { state: "failed", error: "no" }]]);
   assert.equal(pluginTally(ps, inst, new Set(["d"])), "4 of 6 in use · 1 update · 1 not running");
   assert.equal(pluginTally([P("e")], new Map(), undefined), "0 of 1 in use");
+});
+
+test("a plugin her premises keep from starting shows not started and their words, and counts as not running", () => {
+  const why = "not started: the office premises (office-worker) do not admit it";
+  assert.deepEqual(installedState({ name: "feeds", started: false, why }), { pill: "not started", line: why, down: true });
+  assert.equal(pluginTally([P("feeds", "", { installed: true })], new Map([["feeds", { started: false, why }]]), undefined),
+    "1 of 1 in use · 1 not running");
+  // CONTROL: running, off, failed: as before
+  assert.deepEqual(installedState({ state: "ready" }), { pill: "ready", line: "", down: false });
+  assert.deepEqual(installedState({ off: true, started: false, why }), { pill: "off", line: "", down: false }); // off on purpose
+  assert.deepEqual(installedState({ state: "failed", error: "no" }), { pill: "failed", line: "no", down: true });
+  assert.deepEqual(installedState({}), { pill: "", line: "", down: false });
 });

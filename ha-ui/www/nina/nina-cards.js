@@ -1834,6 +1834,16 @@ function pluginTree(plugins, categories) {
   if (left.size) tree.push({ key: "", title: "Other", line: "no category given", groups: [{ key: "", title: "", plugins: [...left] }], plugins: [...left] });
   return tree;
 }
+// an installed plugin's state as her card shows it: its pill, a line in words under it, and whether it is not running.
+// Kept from starting by her premises (nina-live: started false, why): "not started" and the premises' words, never a
+// bare "installed" (Pascal, 2026-12-18: feeds on office premises, installed and never run, and nothing said)
+function installedState(inst) {
+  if (!inst) return { pill: "", line: "", down: false };
+  if (inst.off) return { pill: "off", line: "", down: false };
+  if (inst.started === false) return { pill: "not started", line: inst.why || "", down: true };
+  if (inst.error && inst.state !== "ready") return { pill: inst.state || "", line: inst.error, down: true };
+  return { pill: inst.state || "", line: "", down: false };
+}
 // a closed branch's count, and what in it waits for the person: "2 of 5 in use · 1 update · 1 not running"
 function pluginTally(plugins, installed, used) {
   let on = 0, updates = 0, down = 0;
@@ -1841,7 +1851,7 @@ function pluginTally(plugins, installed, used) {
     const i = p.installed ? installed.get(p.name) : null;
     if (p.installed ? !i?.off : p.builtin || used?.has(p.name)) on++;
     if (i && !p.builtin && p.version && i.version && p.version !== i.version) updates++;
-    if (i && !i.off && i.error && i.state !== "ready") down++;
+    if (installedState(i).down) down++;
   }
   return `${on} of ${plugins.length} in use` + (updates ? ` · ${updates} update${updates > 1 ? "s" : ""}` : "") + (down ? ` · ${down} not running` : "");
 }
@@ -1931,12 +1941,12 @@ class NinaPluginsCard extends NinaBase {
       };
       const inst = byName.get(p.name); // installed: its process and versions (nina-live plugin-lifecycle: supervisor, store)
       if (inst && p.installed && !p.builtin) {
-        const st = inst.off ? "off" : inst.state || "";
+        const is = installedState(inst), st = is.pill;
         if (st) { const sp = document.createElement("span"); sp.className = "pill" + (st === "ready" ? " ruled" : ""); sp.textContent = st; what.insertBefore(sp, d); }
         const id = document.createElement("div");
         id.textContent = (inst.identity || `${inst.name}@${inst.marketplace}`) + ` · ${inst.version || "?"}` + (inst.previous ? ` · was ${inst.previous}` : "");
         what.append(id);
-        if (inst.error && st !== "ready") { const er = document.createElement("div"); er.textContent = inst.error; er.style.color = "#f3a39b"; what.append(er); }
+        if (is.line) { const er = document.createElement("div"); er.className = "why"; er.textContent = is.line; er.style.color = "#f3a39b"; what.append(er); }
         row.append(what); configure();
         const mini = (label, action, wait) => { const x = document.createElement("button"); x.className = "ghost"; x.textContent = label;
           x.addEventListener("click", () => this.act(action, p.name, wait)); row.append(x); };
