@@ -62,3 +62,13 @@ test("a transcript before its turn, a typed line, a note between: as before", ()
   b.ev({ ev: "vad_start", seq: 4 }, { ev: "bare_name", seq: 4 }, { ev: "turn", note: true, text: "NOTE (x): y" }, { ev: "turn", text: "Nina" }, { ev: "heard", seq: 4, text: "Nina." });
   assert.deepEqual(b.shown().filter((x) => x.startsWith("user")), ["user: Nina."]);
 });
+
+// A NOTE is an instruction to her, not her speech (choice-cards explore run 1, defect 6: with her voice off, "Before
+// REMOVE, ask the person now, in one short question…" was drawn in italics in the chat): the chat draws her said
+// turns and cards only. CONTROL: her reply that follows the note is drawn.
+test("a note to her is never drawn, her reply to it is", () => {
+  const { ev, shown } = chat();
+  ev({ ev: "turn", note: true, text: "NOTE (important): Before google_doc_share, ask the person now, in one short question" },
+    { ev: "said", text: "May I share it?" }, { ev: "reply_done", said: "May I share it?" });
+  assert.deepEqual(shown(), ["nina: May I share it?"]);
+});

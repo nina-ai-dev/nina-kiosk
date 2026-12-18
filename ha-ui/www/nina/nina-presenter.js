@@ -260,10 +260,8 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
           case "asleep_ignored": if (e.seq) { this.tent.delete(e.seq); this.drop(e.seq); } break; // asleep, words not for her: not drawn (the user, 2026-12-08)
           case "aside": if (this.cur) { this.cur.cls = "user aside"; this.cur.live = false; this.cur = null; this.emit(); } break;
           case "turn":
-            if (e.note) { // a NOTE (a task's result): she says it herself next, so the raw note only when her voice is off
-              const speaks = window.NinaApp ? window.NinaApp.get("voice") : !!this.prefs?.voice;
-              if (!speaks) this.add("note", e.text.replace(/^NOTE \((\w+)\): /, ""));
-            }
+            if (e.note) { /* a NOTE is an instruction to her, never drawn: her reply to it is (choice-cards explore run 1:
+              with her voice off, "Before REMOVE, ask the person now…" was drawn in the chat) */ }
             else if (!e.typed_shown) {
               const t = e.text.replace(/^\((You were|You are)[^)]*\)\n/, "").trim(), last = this.msgs[this.msgs.length - 1];
               if (this.cur && t) { // heard as it was spoken: the turn's text settles it (her echo stripped, utterances joined)
