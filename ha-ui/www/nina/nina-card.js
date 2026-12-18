@@ -436,7 +436,7 @@ class NinaCard extends HTMLElement {
           });
         }
       }
-      { // Nina Pocket's QR code: not in her app itself (it is the app)
+      { // the QR code (a guest's session with her, or Nina Pocket's install page): not in her app itself (it is the app)
         const b = this.root.querySelector("button.getapp");
         if (window.NinaApp) b.style.display = "none";
         else b.addEventListener("click", () => this.showAppCode());
@@ -1249,17 +1249,34 @@ class NinaCard extends HTMLElement {
     this.root.querySelectorAll("button[data-p]").forEach((b) => b.classList.toggle("on",
       window.NinaApp ? window.NinaApp.get(b.dataset.p) : this.c.remote ? !!remote[b.dataset.p] : !!hub.prefs?.[b.dataset.p]));
   }
-  // the QR code to Nina Pocket's install page, over the whole screen; a tap anywhere, or a minute, closes it
-  showAppCode() {
+  // the QR code over the whole screen; a tap anywhere, or a minute, closes it. Her panel with guests (fsttm-live
+  // web guests, the user, 2026-12-18): a ticket's code, each scan a phone's own session with her for an hour (talk to
+  // her in turn, the whole conversation shown); none (no guests there, or this is a guest's own screen): Nina Pocket's
+  // install page, as before.
+  async showAppCode() {
     let pop = this.root.querySelector(".qrpop");
     if (!pop) {
       pop = document.createElement("div");
       pop.className = "qrpop";
-      pop.innerHTML = `<div class="box"><img alt="QR code: nina-ai-dev.github.io/pocket" src="${new URL("qr-pocket.svg", import.meta.url)}">
-        <div class="t">Nina on your phone</div><div class="u">Scan with your camera · nina-ai-dev.github.io/pocket</div></div>`;
       pop.addEventListener("click", () => { pop.hidden = true; clearTimeout(this.qrTimer); });
       this.root.append(pop);
     }
+    const g = await this.api("/api/guest", { scope: "panel" }).catch(() => ({}));
+    const box = document.createElement("div");
+    box.className = "box";
+    const img = document.createElement("img"), t = document.createElement("div"), u = document.createElement("div");
+    t.className = "t"; u.className = "u";
+    if (g && typeof g.qr === "string" && g.qr.startsWith("data:image/png;base64,") && g.url) {
+      img.alt = "QR code: talk to Nina from your phone"; img.src = g.qr;
+      t.textContent = "Talk to Nina from your phone";
+      u.textContent = `Scan with your camera · for ${g.minutes >= 60 && g.minutes % 60 === 0 ? (g.minutes === 60 ? "an hour" : g.minutes / 60 + " hours") : g.minutes + " minutes"}`;
+    } else {
+      img.alt = "QR code: nina-ai-dev.github.io/pocket"; img.src = new URL("qr-pocket.svg", import.meta.url);
+      t.textContent = "Nina on your phone";
+      u.textContent = "Scan with your camera · nina-ai-dev.github.io/pocket";
+    }
+    box.append(img, t, u);
+    pop.replaceChildren(box);
     pop.hidden = false;
     clearTimeout(this.qrTimer);
     this.qrTimer = setTimeout(() => { pop.hidden = true; }, 60000);
