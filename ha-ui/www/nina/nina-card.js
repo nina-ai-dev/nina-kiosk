@@ -507,6 +507,9 @@ class NinaCard extends HTMLElement {
     }
     if (i) i.placeholder = writePlaceholder(n);
     if (h && (!h.textContent.trim() || /^Write to .+ below\.$/.test(h.textContent))) h.textContent = writeHint(n); // not over another line
+    // the mic's hint the markup starts with stays the mic's, as it is now: her name ("Say “Hey Elio”") once her wake word
+    // is known to listen (the app's screen has a text box too: its hint never followed, 2026-12-18)
+    else if (h && MIC_HINT.test(h.textContent)) h.textContent = micHint(n, wakeHeard(hub));
   }
   // standIn: the persona standing in for Nina now (her panel's personas event), with a face of its own; null: Nina.
   standIn() {

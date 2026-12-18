@@ -64,3 +64,16 @@ test("before her personas are known: the name kept from her last run, not a fixe
   globalThis.NinaApp = { who: () => "Elio" };
   try { c.writeWords(); assert.equal(input.placeholder, "Write to Nina…", "CONTROL: Nina here, known: Nina"); } finally { delete globalThis.NinaApp; }
 });
+
+// The app's screen has a text box too, and its hint starts as the markup's "Tap the mic.": it follows the wake word
+// there as well, "Say “Hey Elio”" (2026-12-18: on the AVD it stayed "Tap the mic." with the wake word on). CONTROL:
+// with the wake word off it stays the mic alone.
+test("text box and mic hint: Say “Hey Elio” once the wake word listens", () => {
+  const hub = { personas: { active: "elio", list: [{ name: "elio", said: "Elio", stands_in: true, face: true }] }, choices: { wake_word: ["on"] }, prefs: { wake_word: true } };
+  const { c, h } = cardWith(hub, "Tap the mic.");
+  c.writeWords();
+  assert.equal(h.textContent, "Say “Hey Elio”, or tap the mic.");
+  const off = cardWith({ choices: { wake_word: ["on"] }, prefs: { wake_word: false } }, "Tap the mic.");
+  off.c.writeWords();
+  assert.equal(off.h.textContent, "Tap the mic.", "CONTROL: the wake word off");
+});
