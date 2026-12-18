@@ -233,13 +233,27 @@ export function panelHead(card, { label, title, search, open }) {
   h.querySelector("a.open")?.addEventListener("click", (e) => openOutside(e, window.NinaApp));
   h.insertAdjacentHTML("beforeend", `<button class="close" type="button" title="Close" aria-label="Close">×</button>`);
   h.querySelector("button.close").addEventListener("click", () => closeLarge(card));
+  requestAnimationFrame(() => oneClose(card)); // opened large: its head's × is the only one
   return h.querySelector("input[type=search]");
+}
+
+// oneClose: a panel opened large keeps one ×, its head's: the overlay's own ✕ is hidden (it still closes, as
+// closeLarge clicks it; Escape and the backdrop close as before)
+function oneClose(card) {
+  const n = largeOf(card);
+  const x = n?.querySelector(".bar button:last-child");
+  if (x) x.hidden = true;
+}
+
+function largeOf(card) {
+  let n = card;
+  while (n && n.id !== "nina-expand") n = n.parentNode || n.host;
+  return n;
 }
 
 // closeLarge: the card opened large (nina-expand) closed as its ✕ does; a card on a page: nothing to close
 function closeLarge(card) {
-  let n = card;
-  while (n && n.id !== "nina-expand") n = n.parentNode || n.host;
+  const n = largeOf(card);
   if (!n) return;
   n.querySelector(".bar button:last-child")?.click();
   setTimeout(() => n.isConnected && n.remove(), 400);
