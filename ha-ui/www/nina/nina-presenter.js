@@ -287,10 +287,17 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
             this.said += e.text;
             if (!this.nina) this.nina = this.add("nina", this.said); else { this.nina.text = this.said.trim(); this.emit(); }
             break;
-          case "reply_done":
+          case "reply_done": {
             this.quietTalk(e.said || this.said);
             if (!this.nina && e.said) this.add("nina", e.said); else if (this.nina) { this.nina.text = (e.said || this.said).trim(); this.emit(); }
+            // drawn where the person reads it (this screen in view): her reply reached them, as her voice's playing it
+            // does (fsttm-live "shown" → "delivered"); a card's options said in it are then heard (choice-cards)
+            const words = String(e.said || this.said || "").trim();
+            if (words && !(typeof document !== "undefined" && document.visibilityState === "hidden"))
+              fetch(this.panel + "/api/do", { method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "shown", arg: words }) }).catch(() => {});
             this.nina = null; this.said = ""; break;
+          }
           case "explanation": // her explanation, ready: on the card her narrate tool opened and in the chat at once, read aloud
             // by her second voice when the floor is free (or not at all: the screen keeps it)
             this.cards.forEach((c) => c.explained?.(e.text || ""));

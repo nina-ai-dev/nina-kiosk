@@ -10,10 +10,11 @@ const from = SRC.indexOf("export const hub = window.__ninaHub"), to = SRC.indexO
 if (from < 0) throw new Error("nina-presenter.js: no hub");
 const HUB = SRC.slice(from, to).replace(/^export /, "");
 
-function chat() {
+function chat(posted = []) {
   const es = new EventTarget(), window = {};
+  const fetch = (u, o) => { if (o?.method === "POST") posted.push([u, JSON.parse(o.body)]); return new Promise(() => {}); };
   const hub = new Function("window", "ninaStream", "fetch", "requestAnimationFrame", "setTimeout", "localStorage", "hushKeeper", "who", "told", "isHerName", HUB + "; return hub;")(
-    window, () => es, () => new Promise(() => {}), () => {}, () => 1, { setItem() {}, getItem() {} }, () => ({}), WHO.who, WHO.told, WHO.isHerName);
+    window, () => es, fetch, () => {}, () => 1, { setItem() {}, getItem() {} }, () => ({}), WHO.who, WHO.told, WHO.isHerName);
   hub.start("http://p");
   const ev = (...all) => all.forEach((e) => es.dispatchEvent(new MessageEvent("ev", { data: JSON.stringify(e) })));
   return { ev, hub, shown: () => hub.msgs.map((m) => m.cls.split(" ")[0] + ": " + m.text) };
@@ -71,4 +72,18 @@ test("a note to her is never drawn, her reply to it is", () => {
   ev({ ev: "turn", note: true, text: "NOTE (important): Before google_doc_share, ask the person now, in one short question" },
     { ev: "said", text: "May I share it?" }, { ev: "reply_done", said: "May I share it?" });
   assert.deepEqual(shown(), ["nina: May I share it?"]);
+});
+
+// Her reply drawn on this screen is delivered on the person's channel: the screen says so (shown, with its words), so
+// a card's options said in it are heard with her voice off (choice-cards; fsttm-live "shown"). CONTROL: a reply with
+// no words says nothing.
+test("a reply drawn here is told as shown, with its words", () => {
+  const posted = [];
+  const { ev } = chat(posted);
+  ev({ ev: "said", text: "Did you mean Kit Ora " }, { ev: "said", text: "or Kit Orr?" }, { ev: "reply_done", said: "Did you mean Kit Ora or Kit Orr?" });
+  const shown = posted.filter(([u, b]) => u.endsWith("/api/do") && b.action === "shown");
+  assert.deepEqual(shown.map(([, b]) => b.arg), ["Did you mean Kit Ora or Kit Orr?"]);
+  const quiet = [];
+  chat(quiet).ev({ ev: "reply_done", said: "" });
+  assert.equal(quiet.filter(([, b]) => b.action === "shown").length, 0);
 });
