@@ -19,7 +19,9 @@ function handlers(js, selector) {
 // prefs' radio switch stop it through her panel's music action, her app's own player only when her panel does not answer
 test("her face card's radio is her Radio card, and its stop is direct", () => {
   const card = src("nina-card.js");
-  assert.match(card, /scene: "music", view: "\^media_player", bare: true/);
+  // the card her pages show for it (nina-pages.js cardFor: the Music page's; nina-glyph-template.test.mjs), drawn bare
+  assert.match(card, /hub\.template\(key, g\)/);
+  assert.match(card, /domain \? \{ \.\.\.conf, bare: true/);
   assert.equal(card.indexOf(`querySelector(".another")`), -1, "no radio buttons of its own beside her Radio card");
   const i = card.indexOf("  stopRadio() {");
   assert.ok(i >= 0);

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("../www/nina/nina-cards.js", import.meta.url), "utf8");
-const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8");
+const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8") + readFileSync(new URL("../www/nina/nina-pages.js", import.meta.url), "utf8") // her pages' definitions (nina-pages.js since 2026-12-18);
 const part = src.slice(src.indexOf("const configId = "), src.indexOf("//   type: custom:nina-plugins-card"));
 const { configId, configCard, goConfigure } = new Function(`${part}; return { configId, configCard, goConfigure };`)();
 

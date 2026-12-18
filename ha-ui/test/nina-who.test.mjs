@@ -57,6 +57,7 @@ test("CONTROL: no listener's, speaker's or addressee's fixed Nina left in her sc
     "nina-card.js": ['orb.title = "Wake Nina"', '"aria-label", "Wake Nina"'],
     "nina-cards.js": ['"ask Nina, or tap"', 'content: " → Nina"', '"Nina answering"', '"Nina not answering"', 'm.from || "Nina"', '"What Nina did"'],
     "side.html": ["Ask Nina "],
+    "nina-pages.js": ["Ask Nina "], // her pages' definitions, out of side.html
     "shell.html": ["The house is waking up", "Back to Nina in"],
     "nina-view.js": ['pill.textContent = "Nina"', 'pill.title = "Back to Nina"'],
     "nina-presenter.js": ["/^\\W*nina\\W*$/i"],

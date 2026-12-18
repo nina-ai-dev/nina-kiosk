@@ -417,6 +417,7 @@ class NinaCard extends HTMLElement {
           home.style.display = "";
           home.addEventListener("click", () => {
             const sh = window.__ninaShell;
+            if (sh.faceStage) { sh.mode("home"); return; } // upright: her pages full, at Home, as her gear opens them at Settings (the user, 2026-12-18: ⌂ did nothing upright)
             if (document.body.classList.contains("ha")) sh.mode("nina"); // her settings or Home Assistant full: her screen again
             sh.openPage?.("home");
           });
@@ -630,7 +631,11 @@ class NinaCard extends HTMLElement {
       this.guestOpen(key, sc);
       return;
     }
-    if (beside) { this.guests[kind].tool = e.name; this.guests[kind].args = e.args || {}; hub.saveScreen(); return; }
+    if (beside) { // its page shows it beside her; its glyph on the edge, as every other's (the user, 2026-12-18: the radio's was missing)
+      this.guests[kind].tool = e.name; this.guests[kind].args = e.args || {};
+      if (shell.pageFor?.(e.name, e.args || {}) !== false) this.openGuest = kind;
+      hub.saveScreen(); this.guestDock(); return;
+    }
     this.guestOpen(kind, sc);
   }
   // explained: her explanation (the explanation event, as soon as it is ready) on the card her narrate tool opened, when it is still there
@@ -677,21 +682,31 @@ class NinaCard extends HTMLElement {
     this.guestTouch(sc);
     this.guestDock();
   }
+  // guestBody: the open card's body. The card her pages show for it (hub.template: nina-pages.js, one definition for
+  // both), drawn here as there; none (a web search): the tool's words, as before. The radio's was the first
+  // (the maintainer, 2026-12-06: this card drew its own, older one); every glyph's now (the user, 2026-12-18: the
+  // routines glyph upright showed her words, not her Routines card)
   guestBody() {
-    const g = this.guests?.[this.openGuest], body = this.root.querySelector(".gbody");
+    const key = this.openGuest, g = this.guests?.[key], body = this.root.querySelector(".gbody");
     if (!g) return;
+    this.guestWords(g, body);
+    hub.template(key, g).then((t) => {
+      if (!t || this.guests?.[this.openGuest] !== g || body.querySelector(`[data-template]`)) return;
+      const [tag, conf] = t, el = document.createElement(tag), domain = tag === "nina-domain-card";
+      // inside this frame (its scene and title are this card's): bare, its own height, every row (not Home's short form)
+      const c = domain ? { ...conf, bare: true, subtitle: "", compact: false, controls_only: false, height: undefined, expand_inside: undefined } : { ...conf };
+      try { el.setConfig(c); } catch { return; }
+      el.dataset.template = "";
+      for (const ev of ["pointerdown", "keydown", "input"]) el.addEventListener(ev, () => this.guestTouch());
+      body.querySelector(".ggraph")?.remove(); // the weather: its card has the forecast
+      // the card in place of the tool's words (its result, raw: the card shows the same, as her pages do); her narrate
+      // tool's explanation is her answer, not a tool's: her words, then the card
+      if (g.asked) body.append(el); else body.replaceChildren(el);
+    });
+  }
+  guestWords(g, body) {
     if (g.kind === "music") {
-      // her Radio card itself, in this frame (the maintainer, 2026-12-06: the radio redesigned on the host was never
-      // on the tablet: this card drew its own, older one): the same element as her side page's, fed by her panel's
-      // music.now and music.stations and acting through her panel's music actions, whatever plays the stream
-      body.replaceChildren();
-      import(`${ASSETS}nina-domain-card.js`).then(() => {
-        if (this.guests?.[this.openGuest] !== g || body.querySelector("nina-domain-card")) return;
-        const d = document.createElement("nina-domain-card");
-        d.setConfig({ scene: "music", view: "^media_player", bare: true, subtitle: "" });
-        for (const ev of ["pointerdown", "keydown", "input"]) d.addEventListener(ev, () => this.guestTouch());
-        body.replaceChildren(d);
-      }).catch(() => { body.textContent = "her radio's card did not load"; });
+      body.replaceChildren(); // its card (hub.template), in a moment
     } else if (g.kind === "timers") {
       body.innerHTML = `<div class="gpanel"><span class="k"></span><span class="v"></span></div>`;
       body.querySelector(".k").textContent = g.alarm ? "rings at " + new Date(g.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "time left";

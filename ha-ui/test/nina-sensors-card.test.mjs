@@ -56,8 +56,8 @@ test("the card reads her rooms' line and the host plugin's state, not the tuya p
   assert.match(src, /const ROOMS = "rooms\.nina"/);
   assert.match(src, /e\.ev === "plugin" && e\.plugin === "host" && e\.event === "host_state"/);
   assert.doesNotMatch(src, /tuya_state/);
-  const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8");
-  assert.match(side, /import "\.\/nina-sensors-card\.js";/);
+  const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8") + readFileSync(new URL("../www/nina/nina-pages.js", import.meta.url), "utf8") // her pages' definitions (nina-pages.js since 2026-12-18);
+  assert.match(side, /"\.\/nina-sensors-card\.js"/); // one of her pages' elements (nina-pages.js herPages)
   assert.match(side, /home\.cards\.push\(\["nina-sensors-card", \{\}\]\)/);
   assert.match(side, /x\[0\] === "nina-tuya-card"/, "an older tuya plugin's Home card is not shown beside hers");
 });

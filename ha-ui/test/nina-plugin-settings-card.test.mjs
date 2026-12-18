@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const cards = readFileSync(new URL("../www/nina/nina-cards.js", import.meta.url), "utf8");
-const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8");
+const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8") + readFileSync(new URL("../www/nina/nina-pages.js", import.meta.url), "utf8") // her pages' definitions (nina-pages.js since 2026-12-18);
 const from = cards.indexOf("function settingsValues("), to = cards.indexOf("class NinaPluginSettingsCard");
 const settingsValues = new Function(cards.slice(from, to) + "; return settingsValues;")();
 

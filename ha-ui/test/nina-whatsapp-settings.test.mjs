@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8");
+const side = readFileSync(new URL("../www/nina/side.html", import.meta.url), "utf8") + readFileSync(new URL("../www/nina/nina-pages.js", import.meta.url), "utf8") // her pages' definitions (nina-pages.js since 2026-12-18);
 const cards = readFileSync(new URL("../www/nina/nina-cards.js", import.meta.url), "utf8");
 
 test("her own Settings pages name no WhatsApp card: it comes with the communication plugin, as its own", () => {

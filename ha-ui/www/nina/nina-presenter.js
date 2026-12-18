@@ -12,6 +12,7 @@
 import { who, told, isHerName } from "./nina-who.js";
 import { hushKeeper } from "./nina-hush.js";
 
+const HERE = new URL(".", import.meta.url); // her screens' files (views.json, the scenes), beside this one
 export const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
   const t = new EventTarget();
   const open = () => {
@@ -155,6 +156,28 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     }
     view.guestOver(key);
     return "card";
+  },
+  // template: the card her pages draw for a thing her screen shows (nina-pages.js cardFor: views.json's page, else the
+  // page with a card of its scene), for her face card to draw that card over her face upright, as her pages show it
+  // beside her (the user, 2026-12-18: the routines glyph upright showed her words, not her Routines card; "a template for
+  // all the visual elements"). null: her pages have no card of it (a web search's news: its words). Her pages are built
+  // again when her plugins change.
+  template(key, g) {
+    const tool = g?.tool || { music: "home_music", timers: "home_timers" }[key];
+    if (!tool) return Promise.resolve(null);
+    const sig = (this.settings?.plugins || []).map((p) => p.name).sort().join(",");
+    if (!this.tpl || this.tplSig !== sig) {
+      this.tplSig = sig;
+      const json = (u) => fetch(u).then((r) => r.json()).catch(() => ({}));
+      this.tpl = Promise.all([import("./nina-pages.js"), json(this.panel + "/api/state"),
+        json(new URL("views.json", HERE)), json(new URL("scenes/scenes.json", HERE))])
+        .then(async ([m, state, conf, scenes]) => {
+          const { pages, pluginTools } = await m.herPages(state);
+          conf.tools = { ...(conf.tools || {}), ...pluginTools };
+          return { m, pages, conf, scenes };
+        });
+    }
+    return this.tpl.then(({ m, pages, conf, scenes }) => m.cardFor(pages, conf, scenes, tool, g?.args || {})).catch(() => null);
   },
   // saveScreen: what her screen shows, told to her panel (/api/screen), half a second after the last change
   saveScreen() {
