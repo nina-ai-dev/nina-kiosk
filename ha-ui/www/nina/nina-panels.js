@@ -3,11 +3,10 @@
 // Every panel the same: a head (a small capital label, the title, its search, ↗ its Google app in its own window, ×
 // close), one quick action first, then one list. Her look, not Google's: her sheet (nina-ui.js), her colours.
 //
-//   nina-calendar-card   Google's own embed of her calendar (the only Google page that may be framed): the URL her
-//                        Google plugin tells her screens (view line plugin:google_calendar_embed, its text); none: a note.
-//                        Where the page is no signed-in browser (an app's web view: its bridge NinaApp; Google's embed
-//                        says "no permission" there), her own week instead, Google's shape: calendar_read, answered as
-//                        {ev: "calendar", from, days, zone, events: [{date, time, all_day, title}]}
+//   nina-calendar-card   her calendar as Google's calendar embed shows one, our own code to the embed's measures, the
+//                        same on every screen (nina-calendar.js: Week, Month, Schedule, + an event): calendar_read
+//                        {from, days}, answered as {ev: "calendar", from, days, calendar, events: [{date, time, end,
+//                        all_day, title, where}]}; calendar_add {title, date, start, end, from, days}
 //   nina-tasks-card      hers, Google Tasks' shape: her host's panel actions tasks_read {list}, task_add {list, title,
 //                        due}, task_done {list, id}, answered as her event {ev: "tasks", list, lists: [{id, title}],
 //                        items: [{id, title, due, done}]}
@@ -17,6 +16,7 @@
 //
 // Every write is the person's own touch through her host, judged as their request is; never this page calling Google.
 import "./nina-cards.js";
+import * as gc from "./nina-calendar.js";
 const { Base, api, stream } = window.Nina;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const send = (action, arg) => api("/api/do", { action, arg: JSON.stringify(arg) });
@@ -35,15 +35,7 @@ const CSS = `
   .notes .item { flex-direction: column; gap: 6px; border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 10px;
     background: rgba(0,0,0,.3); }
   .notes .item .foot { display: flex; align-items: center; justify-content: space-between; font-size: .78em; opacity: .7; }
-  iframe.embed { width: 100%; height: min(66vh, 600px); border: 0; border-radius: 12px; background: #fff; }
-  .week { display: flex; flex-direction: column; gap: 10px; max-height: min(66vh, 600px); overflow-y: auto; }
-  .week .day h3 { margin: 0 0 4px; font-size: .82em; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
-  .week .day.today h3 { opacity: 1; color: #8ab4f8; }
-  .week .ev { display: flex; gap: 8px; align-items: baseline; margin: 0 0 4px; padding: 6px 10px; border-radius: 8px;
-    background: #039be5; color: #fff; min-height: 32px; box-sizing: border-box; }
-  .week .ev.allday { background: #33b679; }
-  .week .ev .t { flex: none; min-width: 3.2em; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .week .none { opacity: .55; font-size: .9em; margin: 0 0 4px; }`;
+`;
 const head = (card, o) => window.Nina.ui.panelHead(card, o);
 
 // when: a due date as the panel shows it (today, tomorrow, or its day)
@@ -56,63 +48,81 @@ export function when(due, now = new Date()) {
   return n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : d.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
-// ownCalendar: her own week instead of Google's embed: the page runs in an app's web view (its bridge app), signed in
-// to no Google account, where the embed shows a private calendar to nobody
-export function ownCalendar(app) { return !!app; }
-
-// weekHTML: her week as Google's schedule shows it: each day from the first (Today, Tomorrow, then its weekday and
-// date), its all-day events first, then each event's start and words; a day with none says so (e: the calendar event)
-export function weekHTML(e, esc, now = new Date()) {
-  if (e.error) return `<div class="empty">${esc(e.error)}</div>`;
-  const [y, m, d] = String(e.from || "").split("-").map(Number);
-  if (!y) return `<div class="empty">…</div>`;
-  const key = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-  const todayKey = key(now), out = [];
-  for (let i = 0; i < (e.days || 7); i++) {
-    const day = new Date(y, m - 1, d + i), k = key(day), n = Math.round((new Date(y, m - 1, d + i) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-    const name = n === 0 ? "Today" : n === 1 ? "Tomorrow" : day.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
-    const evs = (e.events || []).filter((x) => x.date === k)
-      .sort((a, b) => (b.all_day ? 1 : 0) - (a.all_day ? 1 : 0) || String(a.time || "").localeCompare(String(b.time || "")));
-    const rows = evs.map((x) => `<div class="ev${x.all_day ? " allday" : ""}"><span class="t">${x.all_day ? "All day" : esc(x.time)}</span><span class="what">${esc(x.title)}</span></div>`);
-    out.push(`<section class="day${k === todayKey ? " today" : ""}" aria-label="${esc(name)}"><h3>${esc(name)}</h3>${rows.join("") || `<div class="none">No events</div>`}</section>`);
-  }
-  return `<div class="week">${out.join("")}</div>`;
-}
-
 class NinaCalendarCard extends Base {
-  get css() { return CSS; }
+  get css() { return CSS + gc.CSS; }
   setConfig(c) {
     this.c = c || {};
     if (this.root) return;
     this.box = this.frame("agenda", 2, "mdi:calendar-month", "", "");
     head(this, { label: "Calendar", title: this.c.title || "Her calendar", open: "https://calendar.google.com/" });
-    this.box.innerHTML = `<div class="empty">…</div>`;
+    this.mode = ["week", "month", "schedule"].includes(localStorage.getItem("nina.calendar.mode")) ? localStorage.getItem("nina.calendar.mode") : "week";
+    this.anchor = new Date();
+    this.name = "";
+    this.draw();
+    this.wire();
   }
   getCardSize() { return 8; }
   connectedCallback() {
     if (this.listening) return;
     this.listening = true;
-    if (ownCalendar(window.NinaApp)) { // her own week: no Google page in an app's web view
-      stream().addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "calendar") this.box.innerHTML = weekHTML(e, esc); });
-      send("calendar_read", {}).catch(() => { this.box.innerHTML = `<div class="empty">Her panel is not reachable.</div>`; });
-      return;
-    }
-    stream().addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "view") this.show(e.lines); });
-    const b = window.__ninaDomainBus;
-    if (b?.view) this.show(b.view);
-    else fetch("/api/state").then((r) => r.json()).then((s) => this.show(s.facts?.view?.lines)).catch(() => this.show([]));
+    stream().addEventListener("ev", (m) => {
+      const e = JSON.parse(m.data);
+      if (e.ev !== "calendar" || !this.q || e.from !== this.q.from || e.days !== this.q.days) return; // another view's answer
+      if (e.calendar) this.name = e.calendar;
+      this.view = e;
+      this.body();
+    });
+    this.read();
   }
-  // show: the embed her plugin told, in its frame (the same URL: the frame kept, not reloaded)
-  show(lines) {
-    const url = (lines || []).find((l) => l.key === "plugin:google_calendar_embed")?.text || "";
-    if (!/^https:\/\/calendar\.google\.com\/calendar\/embed\?/.test(url)) {
-      this.box.innerHTML = `<div class="empty">Her calendar is not told to her screens yet: her Google plugin tells it once it reads it.</div>`;
-      return;
-    }
-    const f = this.box.querySelector("iframe.embed");
-    if (f && f.getAttribute("src") === url) return;
-    this.box.innerHTML = `<iframe class="embed" title="Her calendar" referrerpolicy="no-referrer" loading="lazy"></iframe>`;
-    this.box.querySelector("iframe").setAttribute("src", url);
+  // read: the days the view shows, from her host (with an event to add first: +)
+  read(add) {
+    const r = gc.range(this.mode, this.anchor);
+    this.q = { from: gc.key(r.from), days: r.days };
+    send(add ? "calendar_add" : "calendar_read", { ...this.q, ...(add || {}) })
+      .catch((err) => { this.view = { error: add ? `The event was not added: ${err.message || err}` : "Her panel is not reachable." }; this.body(); });
+  }
+  draw() {
+    this.box.innerHTML = `<div class="gc">${gc.headHTML(this.mode, this.anchor)}<div class="gc-sheet"><div class="gc-empty">…</div></div>${gc.footHTML(this.name)}</div>`;
+    this.scrolled = false;
+  }
+  body() {
+    const sheet = this.box.querySelector(".gc-sheet"), now = new Date(), v = this.view || {};
+    sheet.innerHTML = this.mode === "month" ? gc.monthHTML(v, now) : this.mode === "schedule" ? gc.scheduleHTML(v, now) : gc.weekHTML(v, now);
+    this.box.querySelector(".gc-name").textContent = this.name || "Her calendar";
+    const sc = sheet.querySelector(".gc-scroll");
+    if (sc && !this.scrolled) { sc.scrollTop = Math.max(0, (now.getHours() - 2) * gc.HOUR); this.scrolled = true; }
+  }
+  go(mode, anchor) {
+    this.mode = mode; this.anchor = anchor;
+    localStorage.setItem("nina.calendar.mode", mode);
+    this.view = null; this.draw(); this.read();
+  }
+  pop(html) {
+    this.box.querySelector(".gc-detail, .gc-form")?.remove();
+    if (html) this.box.querySelector(".gc").insertAdjacentHTML("beforeend", html);
+  }
+  wire() {
+    const b = this.box;
+    b.addEventListener("click", (ev) => {
+      const t = ev.target.closest("button, [data-ev], .gc-more");
+      if (!t) return;
+      if (t.classList.contains("gc-today")) return this.go(this.mode, new Date());
+      if (t.dataset.dir) return this.go(this.mode, gc.step(this.mode, this.anchor, Number(t.dataset.dir)));
+      if (t.classList.contains("gc-more")) return this.go("week", gc.day(t.dataset.date));
+      if (t.classList.contains("gc-add")) { this.pop(gc.addHTML(new Date())); return b.querySelector(".gc-form input[name=title]")?.focus(); }
+      if (t.classList.contains("gc-x") || t.classList.contains("gc-cancel")) return this.pop("");
+      if (t.dataset.ev) return this.pop(gc.detailHTML(JSON.parse(t.dataset.ev)));
+    });
+    b.addEventListener("change", (ev) => { if (ev.target.matches(".gc-mode select")) this.go(ev.target.value, this.anchor); });
+    b.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target), add = { title: String(f.get("title") || "").trim(), date: f.get("date"), start: f.get("start"), end: f.get("end") };
+      if (!add.title) return;
+      this.pop("");
+      this.anchor = gc.day(add.date);
+      this.draw();
+      this.read(add);
+    });
   }
 }
 
