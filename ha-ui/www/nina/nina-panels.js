@@ -17,6 +17,7 @@
 // Every write is the person's own touch through her host, judged as their request is; never this page calling Google.
 import "./nina-cards.js";
 import * as gc from "./nina-calendar.js";
+import { followAgenda } from "./nina-pages.js";
 const { Base, api, stream } = window.Nina;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const send = (action, arg) => api("/api/do", { action, arg: JSON.stringify(arg) });
@@ -37,6 +38,9 @@ const CSS = `
   .notes .item .foot { display: flex; align-items: center; justify-content: space-between; font-size: .78em; opacity: .7; }
 `;
 const head = (card, o) => window.Nina.ui.panelHead(card, o);
+
+// follows: CB each time her agenda's lines change on her screens (followAgenda, over her host's stream)
+const follows = (cb) => followAgenda(cb, (f) => stream().addEventListener("ev", (m) => f(JSON.parse(m.data))));
 
 // when: a due date as the panel shows it (today, tomorrow, or its day)
 export function when(due, now = new Date()) {
@@ -72,6 +76,7 @@ class NinaCalendarCard extends Base {
       this.view = e;
       this.body();
     });
+    follows(() => this.read());
     this.read();
   }
   // read: the days the view shows, from her host (with an event to add first: +)
@@ -157,6 +162,7 @@ class NinaTasksCard extends Base {
     if (this.listening) return;
     this.listening = true;
     stream().addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "tasks") this.take(e); });
+    follows(() => this.read(this.list || ""));
     this.read("");
   }
   read(list) {

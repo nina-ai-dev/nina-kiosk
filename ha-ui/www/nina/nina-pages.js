@@ -35,9 +35,31 @@ export const stageOwn = (q = new URLSearchParams()) => ({
   photos: { album: q.get("album") || "Nina's gallery", interval: 10 }, // her panel's album, her scenes where none
 });
 
+// AGENDA_VIEW: her agenda's lines on her screens (her calendars and lists): the Agenda card's view, and what her Tasks
+// and Calendar cards follow (agendaOf)
+export const AGENDA_VIEW = "^(calendar|list|todo|plugin:google_(calendar|tasks)$)";
+
+// agendaOf: her agenda's lines of a view event as one text: it changes whenever her calendars or lists do, whoever
+// changed them (a card, her voice, a task: nina-live procs.touched reads them again at once)
+export const agendaOf = (lines) => (lines || []).filter((l) => new RegExp(AGENDA_VIEW).test(l.key || ""))
+  .map((l) => `${l.key}\t${l.text}`).sort().join("\n");
+
+// followAgenda: CB each time her agenda's lines change on her screens, whoever changed her calendars or lists (the
+// user, 2026-12-19: a task removed from the list opened on the Agenda, and the Agenda did not follow; every card
+// showing them does now: her Tasks and Calendar cards read again). ON: her host's events, each given to its function.
+export function followAgenda(cb, on) {
+  let last = null;
+  on((e) => {
+    if (e.ev !== "view") return;
+    const now = agendaOf(e.lines);
+    if (last !== null && now !== last) cb();
+    last = now;
+  });
+}
+
 export async function pagesOf(state, q = new URLSearchParams()) {
   const own = stageOwn(q);
-  const AGENDA = "^(calendar|list|todo|plugin:google_(calendar|tasks)$)", WEATHER = "^weather", MUSIC = "^media_player", TIMERS = "^timer", ROUTINES = "^routines\\.";
+  const AGENDA = AGENDA_VIEW, WEATHER = "^weather", MUSIC = "^media_player", TIMERS = "^timer", ROUTINES = "^routines\\.";
   const D = (c) => ["nina-domain-card", c];
   // the pages: the dashboard's views (dashboards/nina.yaml), each card's Home Assistant card replaced by her lines
   // her own pages (the persona's, every deployment's), and the plugins' (docs/design/plugin-cards.md: each plugin's
