@@ -1225,6 +1225,9 @@ class NinaSetupCard extends NinaBase {
   get css() {
     return `
       .ints .item { align-items: center; } .ints .what { cursor: default; }
+      .ints .projects { margin: 2px 0 10px; font-size: .92em; opacity: .9; }
+      .ints .projects .pj { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+      .ints .projects .pj button { padding: 4px 12px; min-height: 0; }
       .pill.ok { background: #5d8a5b; } .pill.bad { background: #a3402a; } .pill.opt { background: rgba(255,255,255,.12); }
       .guide { display: none; background: rgba(0,0,0,.42); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
       .guide .gt { font-weight: 600; font-size: 1.05em; } .guide .stt { font-weight: 600; margin: 8px 0 2px; }
@@ -1448,18 +1451,6 @@ class NinaSetupCard extends NinaBase {
           ? `signed in${gv.account ? " as " + gv.account : ""}${allowed.length ? " · allows " + allowed.join(", ") : ""}${gv.granted ? " · since " + new Date(gv.granted).toLocaleDateString() : ""}`
           : "signed out (the old sign-in kept as .prev)";
         what.append(acct);
-        const gp = googleProjects(gv); // the person's own projects: billing theirs to add, in Google Cloud (the user, 2026-12-18)
-        if (gp) {
-          const pj = document.createElement("div"); pj.className = "projects";
-          const t = document.createElement("div"); t.textContent = gp.text + " "; pj.append(t);
-          const terms = document.createElement("a"); terms.href = gp.pricing; terms.textContent = "Pricing and data terms are Google's ↗";
-          terms.addEventListener("click", (e) => { e.preventDefault(); this.open(gp.pricing); }); t.append(terms);
-          for (const l of gp.links) {
-            const b = document.createElement("button"); b.className = "ghost"; b.textContent = l.title + " ↗";
-            b.addEventListener("click", () => this.open(l.url)); pj.append(b);
-          }
-          what.append(pj);
-        }
         if (gv.signed_in) {
           const out = document.createElement("button"); out.className = "ghost"; out.textContent = "Sign out";
           out.title = "Revoke her sign-in at Google (the file is kept as .prev)";
@@ -1468,6 +1459,17 @@ class NinaSetupCard extends NinaBase {
         }
       }
       box.appendChild(row);
+      const gp = it.id === "google" && googleProjects(gv); // the person's own projects, under the row: their dashboards
+      if (gp) {                                             // (the user, 2026-12-18)
+        const pj = document.createElement("div"); pj.className = "projects";
+        const t = document.createElement("div"); t.textContent = gp.text; pj.append(t);
+        const line = document.createElement("div"); line.className = "pj";
+        for (const l of gp.links) {
+          const b = document.createElement("button"); b.className = "ghost"; b.textContent = l.title + " ↗";
+          b.addEventListener("click", () => this.open(l.url)); line.append(b);
+        }
+        pj.append(line); box.appendChild(pj);
+      }
     }
     // the integration being added: its step
     const a = v.active, g = q(".guide");
@@ -1529,15 +1531,15 @@ class NinaSetupCard extends NinaBase {
 // resultActions: what a step's result offers (nina-controller, 2026-12-17: Google Cloud's terms, every new account:
 // a way on). open: the page where the person does what its hint asks ("" none); check: the words of Check.
 // googleProjects: the person's own projects on her setup card's Google row (nina-live setup/google projectLinks): their
-// names and ids, Google's free tier said once, and each project's billing and dashboard pages, opened in the browser as
-// the signed-in account. Nothing when no project is kept, or no one is signed in. She never adds billing herself.
+// names and ids, that she runs on Google's free tier, and each project's dashboard, opened in the browser as the
+// signed-in account. No billing, no pricing (the user, 2026-12-18). Nothing when no project is kept, or no one is
+// signed in.
 function googleProjects(gv) {
-  const ps = gv?.signed_in ? gv.projects || [] : [];
+  const ps = gv?.signed_in ? (gv.projects || []).filter((p) => p.dashboard) : [];
   if (!ps.length) return null;
   return {
     text: `Your projects: ${ps.map((p) => `${p.title} (${p.id})`).join(" · ")}. ${gv.projects_note || ""}`.trim(),
-    pricing: gv.pricing || "https://ai.google.dev/gemini-api/docs/pricing",
-    links: ps.flatMap((p) => [{ title: `${p.title}: billing`, url: p.billing }, { title: `${p.title}: dashboard`, url: p.dashboard }]).filter((l) => l.url),
+    links: ps.map((p) => ({ title: `${p.title} dashboard`, url: p.dashboard })),
   };
 }
 
