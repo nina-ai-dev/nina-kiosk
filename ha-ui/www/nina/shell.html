@@ -101,6 +101,9 @@
   </div>
   <button class="round" id="toNina">Nina</button>
   <div id="soon"><div>Back to <span id="soonWho">Nina</span> in <span id="secs">10</span> s: tap to stay in Home Assistant</div></div>
+  <script>// the name kept from her last run, at once: her modules (nina-who.js follows it) load seconds later on a slow device
+    (() => { let n = "Nina"; try { n = window.NinaApp?.who?.() || localStorage.getItem("nina.who") || n; } catch { /* a private window */ }
+      document.getElementById("msg").textContent = `${n} is waking up…`; document.getElementById("toNina").textContent = n; document.getElementById("soonWho").textContent = n; })();</script>
   <script>globalThis.NINA_PANEL = location.origin; // this page is her panel's: its cards talk to it, whatever its port (never another Nina's on 8770)</script>
   <script src="nina-stream.js"></script>
   <script type="module">

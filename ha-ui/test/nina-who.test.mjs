@@ -63,5 +63,7 @@ test("CONTROL: no listener's, speaker's or addressee's fixed Nina left in her sc
   };
   for (const [f, lits] of Object.entries(gone)) for (const l of lits) assert.ok(!read(f).includes(l), `${f}: ${l}`);
   assert.match(read("shell.html"), /\$\{n\} is waking up…/, "her start names who wakes");
+  const sh = read("shell.html"), early = sh.indexOf("window.NinaApp?.who?.()"), mod = sh.indexOf('<script type="module">');
+  assert.ok(early > 0 && early < mod, "the kept name is set before her modules load (163 on an AVD: Nina for seconds with Elio here)");
   assert.match(read("setup.html"), /Nina: her setup/, "CONTROL: the product's own name stays");
 });
