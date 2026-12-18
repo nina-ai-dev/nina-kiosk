@@ -1046,7 +1046,9 @@ class NinaActivityCard extends NinaBase {
       list.innerHTML = rows.reverse().slice(0, this.c.max || 30).join("") || `<div class="empty">Nothing yet.</div>`;
     };
     const scenes = fetch(`${ASSETS}scenes/scenes.json`).then((r) => r.json()).catch(() => null);
-    const follow = async (items) => { // the background: the scene of the newest thing she did
+    const sceneOf = async (items) => { // the background: the scene of the newest thing she did (not follow: that is
+      // nina-who.js's, named in this function's title above; a local follow hid it, "Cannot access 'follow' before
+      // initialization", and the card drew nothing, 2026-12-18)
       const sc = await scenes;
       if (!sc) return;
       for (const e of [...items].reverse()) {
@@ -1054,7 +1056,7 @@ class NinaActivityCard extends NinaBase {
         if (name) return this.scene(name, sc.frames[name]);
       }
     };
-    const load = () => api("/api/recent").then((items) => { render(items); follow(items); }).catch(() => (this.root.querySelector(".list").innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
+    const load = () => api("/api/recent").then((items) => { render(items); sceneOf(items); }).catch(() => (this.root.querySelector(".list").innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
     load();
     this.timer = setInterval(load, 15000);
   }
@@ -1169,8 +1171,8 @@ class NinaWhatsAppCard extends NinaBase {
     if (!w) { q(".st").textContent = "WhatsApp is not enabled in her config (whatsapp.enabled)"; q(".acts").style.display = q(".gsec").style.display = "none"; return; }
     this.w = w;
     if (!this.chosen || !this.dirty) this.chosen = (st.whatsapp_show || w.show || []).slice();
-    const who = w.linked ? `linked${w.name ? " as <b></b>" : ""}${w.number ? ` · number ending ${String(w.number).slice(-4)}` : ""} · ${w.connected ? "connected" : "not connected"}` : "not linked";
-    q(".st").innerHTML = who; if (w.name) q(".st b").textContent = w.name;
+    const linked = w.linked ? `linked${w.name ? " as <b></b>" : ""}${w.number ? ` · number ending ${String(w.number).slice(-4)}` : ""} · ${w.connected ? "connected" : "not connected"}` : "not linked";
+    q(".st").innerHTML = linked; if (w.name) q(".st b").textContent = w.name;
     q(".link").style.display = w.linked ? "none" : ""; q(".unlink").style.display = w.linked ? "" : "none";
     q(".gsec").style.display = w.linked ? "" : "none";
     q(".mode").textContent = { named: "named (direct messages, and groups that name her)", self: "self (only the number's own \"Message yourself\" chat)", none: "none (reads only)" }[w.answer] || w.answer;
