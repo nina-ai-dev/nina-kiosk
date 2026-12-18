@@ -40,6 +40,7 @@ const EXPAND = import(new URL(`nina-expand.js?v=m${Math.floor(Date.now() / 60000
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
 import { hub, remote } from "./nina-presenter.js";
+import { who } from "./nina-who.js";
 import { youTube, mediaElements } from "./nina-hush.js";
 const ASSETS = new URL(".", import.meta.url).pathname;
 // FIRST_FACE_MS: how long her first face waits for her mood (or a stand-in) before the one kept on this screen
@@ -493,7 +494,7 @@ class NinaCard extends HTMLElement {
   }
   // writeTo: whom the text box writes to: the persona standing in now (its name as written), else Nina (the user,
   // 2026-12-17: with Elio here it still said "Write to Nina…" and "Write to her below."; by name, no pronoun guessed)
-  writeTo() { return this.standIn()?.said || "Nina"; }
+  writeTo() { return this.standIn()?.said || who(hub); } // before her personas are known: the name kept from her last run
   writeWords() {
     if (!this.root) return;
     const n = this.writeTo(), i = this.root.querySelector(".say input"), h = this.root.querySelector(".hint");

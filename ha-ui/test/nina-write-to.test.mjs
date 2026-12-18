@@ -4,12 +4,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import * as WHO from "../www/nina/nina-who.js";
 
 const card = readFileSync(new URL("../www/nina/nina-card.js", import.meta.url), "utf8");
 const slice = (from, to) => { const a = card.indexOf(from); assert.ok(a >= 0, from); return card.slice(a, card.indexOf(to, a)); };
 const helpers = slice("function writePlaceholder(", "function onPhone(");
 const methods = slice("  writeTo() {", "  // standIn:");
-const make = new Function("hub", `${helpers}; return class { ${methods} standIn() { const ps = hub.personas, p = ps?.list?.find((x) => x.name === ps.active); return p && p.stands_in && p.face ? p : null; } };`);
+const make = (hub) => new Function("hub", "who", `${helpers}; return class { ${methods} standIn() { const ps = hub.personas, p = ps?.list?.find((x) => x.name === ps.active); return p && p.stands_in && p.face ? p : null; } };`)(hub, WHO.who);
 
 function cardWith(hub, hint = "") {
   const C = make(hub), c = new C(), input = { placeholder: "" }, h = { textContent: hint };
@@ -50,4 +51,16 @@ test("mic hint: Say “Elio” while the wake word listens; Tap the mic. otherwi
   assert.equal(wakeHeard({ choices: { wake_word: ["off"] }, prefs: { wake_word: true } }), true, "switched on since (at once)");
   assert.equal(wakeHeard({ choices: {}, prefs: { wake_word: true } }), false, "CONTROL: not offered on this device");
   assert.doesNotMatch(card, />Say “Nina”, or tap the mic\.</, "no fixed name in the markup");
+});
+
+test("before her personas are known: the name kept from her last run, not a fixed Nina (163 on an AVD: 'Write to Nina…' with Elio here)", () => {
+  globalThis.NinaApp = { who: () => "Elio" };
+  try {
+    const { c, input } = cardWith({ personas: null });
+    c.writeWords();
+    assert.equal(input.placeholder, "Write to Elio…");
+  } finally { delete globalThis.NinaApp; }
+  const { c, input } = cardWith({ personas: { active: "nina", list: [{ name: "nina", said: "Nina", stands_in: false }] } });
+  globalThis.NinaApp = { who: () => "Elio" };
+  try { c.writeWords(); assert.equal(input.placeholder, "Write to Nina…", "CONTROL: Nina here, known: Nina"); } finally { delete globalThis.NinaApp; }
 });
