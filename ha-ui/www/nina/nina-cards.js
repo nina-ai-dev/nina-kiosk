@@ -556,7 +556,10 @@ const Stage = window.__ninaStage ||= {
   },
   sid: "s" + Math.random().toString(36).slice(2, 8), heard: false, beat: null, // this screen, and what it told Nina
   cards: {}, confs: {}, // the docked cards (nina-media-card) and their configs, by what they show
-  cfg(what) { return this.confs[what] || this.conf?.[what]; },
+  own: null, // her own: what it shows where no card configures it (nina-pages.js stageOwn; set by the page that stands it)
+  cfg(what) { return this.confs[what] || this.conf?.[what] || this.own?.[what]; },
+  // stand: this page holds her stage with no card of it (her side page beside her): her own sources, her panel's events
+  stand(own, panel) { this.own = own; this.listen(panel); },
   pauseOf(what) { return this.confs[what + ":pause"] || this.conf?.pause; },
   // where it flies: large over the right side (all of a narrow page: her own screen's right half), or
   // small in the corner

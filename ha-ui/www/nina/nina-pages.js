@@ -26,8 +26,17 @@ export async function herPages(state, q = new URLSearchParams()) {
   return pagesOf(state, q);
 }
 
+// stageOwn: what her screen tool shows where it names nothing found (her own screens: no Home Assistant's media cards to
+// say it): her playlist and her gallery, as her face's stage shows them. Beside her pages the stage is the side page's
+// (side.html), and before 2026-12-19 it stood only where a media card was: on her own pages it never opened (F1, the
+// screen-tools exploration: "Show me my photos" on a landscape screen, "they are on the screen", and nothing was).
+export const stageOwn = (q = new URLSearchParams()) => ({
+  videos: { playlist: q.get("playlist") || "PLSh0S6uPqqgA" }, // the Claudia videos, as on her Home Assistant screen
+  photos: { album: q.get("album") || "Nina's gallery", interval: 10 }, // her panel's album, her scenes where none
+});
+
 export async function pagesOf(state, q = new URLSearchParams()) {
-  const playlist = q.get("playlist") || "PLSh0S6uPqqgA"; // the Claudia videos, as on her Home Assistant screen
+  const own = stageOwn(q);
   const AGENDA = "^(calendar|list|todo|plugin:google_(calendar|tasks)$)", WEATHER = "^weather", MUSIC = "^media_player", TIMERS = "^timer", ROUTINES = "^routines\\.";
   const D = (c) => ["nina-domain-card", c];
   // the pages: the dashboard's views (dashboards/nina.yaml), each card's Home Assistant card replaced by her lines
@@ -54,7 +63,7 @@ export async function pagesOf(state, q = new URLSearchParams()) {
       D({ compact: true, scene: "music", focus: "92% 55%", title: "Radio", icon: "mdi:radio", view: MUSIC, empty: "Ask for a kind of music, a station, or “something”." }),
       ["row", [D({ compact: true, scene: "agenda", focus: "90% 45%", title: "Agenda", icon: "mdi:calendar-heart", view: AGENDA, empty: "Nothing in the calendar soon." }),
                D({ scene: "timers", focus: "45% 78%", title: "Timers", subtitle: "none running", icon: "mdi:timer-sand", countdown: true, view: TIMERS })]],
-      ["row", [["nina-media-card", { show: "videos", videos: { playlist } }], ["nina-media-card", { show: "photos", photos: { album: q.get("album") || "Nina's gallery", interval: 10 } }]]],
+      ["row", [["nina-media-card", { show: "videos", videos: own.videos }], ["nina-media-card", { show: "photos", photos: own.photos }]]],
       ["nina-narration-card", { max: 8, height: "320px" }]] },
     { path: "music", title: "Music", icon: "mdi:music", cards: [
       D({ scene: "music", title: "Music", subtitle: "ask for a kind of music, a station, or “something”", icon: "mdi:radio", height: "584px", view: MUSIC })] },
@@ -80,8 +89,8 @@ export async function pagesOf(state, q = new URLSearchParams()) {
     // her skills' own cards, whichever plugin provides them (nina-narratives methodology/SKILLS-AND-PROVIDERS.md; the
     // user, 2026-12-04: the card is the skill's, a plugin provides it): her videos and photos on Home, her messages
     const provided = (skill, kind) => told.some((p) => { const v = p.provides?.[skill]; return kind ? Array.isArray(v) && v.includes(kind) : !!v; });
-    const media = [provided("media", "videos") && ["nina-media-card", { show: "videos", videos: { playlist } }],
-      provided("media", "photos") && ["nina-media-card", { show: "photos", photos: { album: q.get("album") || "Nina's gallery", interval: 10 } }]].filter(Boolean);
+    const media = [provided("media", "videos") && ["nina-media-card", { show: "videos", videos: own.videos }],
+      provided("media", "photos") && ["nina-media-card", { show: "photos", photos: own.photos }]].filter(Boolean);
     if (media.length) home.cards.push(["row", media]);
     // her Sensors card: her home's rooms (temperature, humidity, ventilation) whichever plugin provides their devices,
     // and the machine she runs on when supervised (the maintainer, 2026-12-08: "card should be from Nina"); it shows

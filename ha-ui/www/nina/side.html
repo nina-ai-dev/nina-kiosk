@@ -57,11 +57,12 @@
   <script src="nina-stream.js"></script>
   <script type="module">
     import "./nina-shim.js";
-    import { herPages, LOGS, pageOf } from "./nina-pages.js";
+    import { herPages, LOGS, pageOf, stageOwn } from "./nina-pages.js";
     const q = new URLSearchParams(location.search);
     const state = await fetch("/api/state").then((r) => r.json()).catch(() => ({}));
     const told = state.facts?.settings?.plugins; // [{name, title, web, cards}] or undefined (a panel before plugins)
     const { pages: PAGES, pluginTools } = await herPages(state, q); // her pages and their cards (nina-pages.js: her face card draws the same)
+    window.__ninaStage.stand(stageOwn(q), location.origin); // her screen tool's videos and photos over this page (F1), its own sources where none is found
     // the cards that draw their own (not her card base): their scene (or "scene/frame") behind them, rounded as the others (the user, 2026-12-05:
     // her narration on Home takes "What Nina did"'s scene; her narration's settings and Home Assistant's card had none)
     const BG = { "nina-narration-card": "habits", "nina-home-log-card": "habits", "nina-narration-settings-card": "music/2", "nina-home-control-card": "glow" };
