@@ -210,6 +210,15 @@ export function headButtons(head, buttons) {
   }
 }
 
+// openOutside: a link's tap where the page runs in an app with a bridge that opens links outside it (app.open): opened
+// there, not in the page's place; elsewhere the browser's own (a new window).
+export function openOutside(e, app) {
+  if (!app || typeof app.open !== "function") return false;
+  e.preventDefault();
+  app.open(e.currentTarget.href);
+  return true;
+}
+
 // panelHead: a panel's one head in Base's frame (the label over the title, its search, ↗, ×); returns its search field
 export function panelHead(card, { label, title, search, open }) {
   const r = card.root, t = r.querySelector(".title"), h = r.querySelector(".head");
@@ -219,6 +228,9 @@ export function panelHead(card, { label, title, search, open }) {
   r.querySelector(".sub")?.remove();
   if (search) h.insertAdjacentHTML("beforeend", `<input type="search" placeholder="${escAttr(search)}" aria-label="${escAttr(search)}">`);
   if (open) h.insertAdjacentHTML("beforeend", `<a class="open" href="${escAttr(open)}" target="_blank" rel="noopener" title="Open in Google, in its own window" aria-label="Open in Google">↗</a>`);
+  // in an app's web view (Nina Pocket: its bridge NinaApp) a new window is no window: the link would take her page's
+  // place. There ↗ opens it outside, by the device's intent (Google's own app where one takes it, else the browser).
+  h.querySelector("a.open")?.addEventListener("click", (e) => openOutside(e, window.NinaApp));
   h.insertAdjacentHTML("beforeend", `<button class="close" type="button" title="Close" aria-label="Close">×</button>`);
   h.querySelector("button.close").addEventListener("click", () => closeLarge(card));
   return h.querySelector("input[type=search]");
