@@ -1075,26 +1075,21 @@ class NinaSurprisesCard extends NinaBase {
     el.innerHTML = `<div class="list"></div><div class="row"><button class="ask">Tell me about them</button><span class="note">She says it aloud.</span></div>`;
     if (this.c.list_height) this.root.querySelector("ha-card").style.setProperty("--list-height", this.c.list_height);
     this.root.querySelector(".ask").addEventListener("click", () => api("/api/do", { action: "type", arg: "What surprised you?" }).catch(() => {}));
-    const files = (dir) => fetch(`${PANEL}/metis/${dir}/`).then((r) => (r.ok ? r.text() : "")).then((h) => [...h.matchAll(/href="([^"]+)"/g)].map((m) => m[1]));
-    const load = async () => {
-      const list = this.root.querySelector(".list");
-      try {
-        const names = await files("surprises");
-        const ids = names.filter((n) => n.endsWith(".json")).map((n) => n.replace(/\.json$/, ""));
-        const taken = new Set(names.filter((n) => n.endsWith(".taken")).map((n) => n.replace(/\.taken$/, "")));
-        const ruled = new Set((await files("rulings")).filter((n) => n.endsWith(".json")).map((n) => n.replace(/\.json$/, "")));
-        const rows = [];
-        for (const id of ids.sort().reverse().slice(0, 25)) {
-          const s = await fetch(`${PANEL}/metis/surprises/${id}.json`).then((r) => r.json()).catch(() => null);
-          if (!s) continue;
-          const st = ruled.has(id) ? "ruled" : taken.has(id) ? "taken" : "open";
-          const why = s.words || s.reading?.why || s.reading?.kind || JSON.stringify(s.reading || {}).slice(0, 120);
-          const t = new Date(s.ts).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-          rows.push(`<div class="item"><div class="when">${t}</div><div class="what"><b>${s.member}</b><span class="pill ${st}">${st}</span><div>${why}</div></div></div>`);
-        }
-        list.innerHTML = rows.join("") || `<div class="empty">Nothing has surprised her: every rule did what it expected.</div>`;
-      } catch (e) { list.innerHTML = `<div class="empty">Her panel is not reachable.</div>`; }
+    // her Surprises page as her panel makes it (nina-live explain/page.go; the user, 2026-12-19): one sentence each,
+    // the same moment once with a count, only her world's, a week at most; a tap on one closes it (surprises_seen).
+    const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+    const list = this.root.querySelector(".list");
+    const render = (entries) => {
+      list.innerHTML = entries.map((s, i) => {
+        const t = new Date(s.ts).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        const n = s.count > 1 ? ` <span class="note">×${s.count}</span>` : "";
+        return `<div class="item" data-i="${i}" title="Tap when seen: it leaves the list"><div class="when">${t}</div><div class="what"><b>${esc(s.member)}</b>${n}<div>${esc(s.words)}</div></div></div>`;
+      }).join("") || `<div class="empty">Nothing has surprised her this week.</div>`;
+      list.querySelectorAll(".item").forEach((el) => el.addEventListener("click", () =>
+        api("/api/do", { action: "surprises_seen", arg: JSON.stringify({ ids: entries[+el.dataset.i].ids }) }).catch(() => {})));
     };
+    stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "surprises_page") render(e.entries || []); });
+    const load = () => api("/api/do", { action: "surprises_read", arg: "" }).catch(() => (list.innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
     load();
     this.timer = setInterval(load, 30000);
   }
