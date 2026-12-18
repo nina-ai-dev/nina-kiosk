@@ -59,6 +59,9 @@ export function followAgenda(cb, on) {
 
 export async function pagesOf(state, q = new URLSearchParams()) {
   const own = stageOwn(q);
+  // her Agenda: what's coming, one list by time (nina-live app/coming.go: her calendar's next two days, her open tasks,
+  // her timers, today's runs of her routines that are on); a host older than it: her calendars' and lists' lines
+  const COMING = "^coming\\.nina$", COMING_NONE = "Nothing coming in the next two days.";
   const AGENDA = AGENDA_VIEW, WEATHER = "^weather", MUSIC = "^media_player", TIMERS = "^timer", ROUTINES = "^routines\\.";
   const D = (c) => ["nina-domain-card", c];
   // the pages: the dashboard's views (dashboards/nina.yaml), each card's Home Assistant card replaced by her lines
@@ -72,7 +75,7 @@ export async function pagesOf(state, q = new URLSearchParams()) {
     D({ scene: "music", focus: "92% 55%", title: "Radio", subtitle: "ask for a kind of music, a station, or “something”", icon: "mdi:radio", view: MUSIC, controls_only: true }),
     // her agenda: her own (nina-live agenda/, over whichever plugin keeps the calendars and lists: Google's or Home
     // Assistant's), so it is there whatever the plugins (the user, 2026-12-04: a card over an abstract interface is hers)
-    ["row", [D({ compact: true, scene: "agenda", focus: "90% 45%", title: "Agenda", icon: "mdi:calendar-heart", view: AGENDA, empty: "Nothing in the calendar soon." }),
+    ["row", [D({ compact: true, scene: "agenda", focus: "90% 45%", title: "Agenda", icon: "mdi:calendar-heart", view: COMING, view_else: AGENDA, empty: COMING_NONE }),
              D({ scene: "timers", focus: "45% 78%", title: "Timers", subtitle: "none running", icon: "mdi:timer-sand", countdown: true, view: TIMERS })]],
     // her routines: what she does by herself at a time or when something changes (nina-live routines/): all of them,
     // each with its switch and its remove (the user, 2026-12-06)
@@ -83,7 +86,7 @@ export async function pagesOf(state, q = new URLSearchParams()) {
       ["clock"],
       D({ compact: true, scene: "weather", focus: "12% 18%", title: "Weather", icon: "mdi:weather-partly-cloudy", view: WEATHER, empty: "Ask {who} about the weather.", expand_inside: ["nina-weather-card", {}] }),
       D({ compact: true, scene: "music", focus: "92% 55%", title: "Radio", icon: "mdi:radio", view: MUSIC, empty: "Ask for a kind of music, a station, or “something”." }),
-      ["row", [D({ compact: true, scene: "agenda", focus: "90% 45%", title: "Agenda", icon: "mdi:calendar-heart", view: AGENDA, empty: "Nothing in the calendar soon." }),
+      ["row", [D({ compact: true, scene: "agenda", focus: "90% 45%", title: "Agenda", icon: "mdi:calendar-heart", view: COMING, view_else: AGENDA, empty: COMING_NONE }),
                D({ scene: "timers", focus: "45% 78%", title: "Timers", subtitle: "none running", icon: "mdi:timer-sand", countdown: true, view: TIMERS })]],
       ["row", [["nina-media-card", { show: "videos", videos: own.videos }], ["nina-media-card", { show: "photos", photos: own.photos }]]],
       ["nina-narration-card", { max: 8, height: "320px" }]] },
@@ -91,7 +94,7 @@ export async function pagesOf(state, q = new URLSearchParams()) {
       D({ scene: "music", title: "Music", subtitle: "ask for a kind of music, a station, or “something”", icon: "mdi:radio", height: "584px", view: MUSIC })] },
     // light and ventilation: Home Assistant's own dashboards (the user, 2026-12-03: done properly there), not her screens
     { path: "agenda", title: "Agenda", icon: "mdi:calendar-heart", cards: [
-      D({ scene: "agenda", title: "Agenda", icon: "mdi:calendar-heart", height: "584px", view: AGENDA, empty: "Nothing in the calendar or the lists." })] },
+      D({ scene: "agenda", title: "Agenda", icon: "mdi:calendar-heart", height: "584px", view: COMING, view_else: AGENDA, empty: COMING_NONE })] },
     // the weather: her domain card (its scene, her words on top when she tells the weather) with today and the meteogram
     // inside (nina-weather.js: Met.no and Open-Meteo through her panel's weather_series); the Home card's tap opens the same, large
     { path: "weather", title: "Weather", icon: "mdi:weather-partly-cloudy", cards: [

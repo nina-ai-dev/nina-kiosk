@@ -16,6 +16,7 @@
 //   compact: true            # no header row: the icon small in the corner (a crowded page)
 //   focus: "15% 20%"         # the crop's centre (object-position): a small card shows the scene's object
 //   entities: [light.bedroom_led]  # their changes bloom it too (the domain used from Home Assistant, not by Nina)
+//   view_else: "^(calendar|list|todo)"  # her own screens: the lines shown when none matches view (a host older than it)
 //   view: "^(calendar|list|todo)"  # her own screens (no Home Assistant): her context lines whose keys match, as
 //                            # the card's content (her panel's view event: the weather, the agenda, the timers, the players)
 //   inside: [nina-weather-card, {}]  # her own screens: one of her cards as the content, in this frame (her words on top
@@ -65,6 +66,26 @@ const bus = window.__ninaDomainBus || (window.__ninaDomainBus = {
     }).catch(() => {});
   },
 });
+
+// comingRow: one thing coming as her Agenda shows it (her panel's coming.nina line, nina-live app/coming.go: one list by
+// time, the user's "what's coming"): its kind's glyph, its words, and when (a time today, "tomorrow 10:00", a weekday; a
+// task's due day; a running timer's time left, counted down: live).
+export function comingRow(it, now = Date.now()) {
+  const at = it.at ? new Date(it.at) : null, ok = at && !isNaN(at) && at.getFullYear() > 2000;
+  const glyph = { event: "▣", task: "☐", timer: "⏱", routine: "↻" }[it.kind] || "•";
+  if (!ok) return { glyph, text: it.text, when: "", live: false };
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const n = Math.round((day(at) - day(new Date(now))) / 864e5);
+  const dayWord = n === 0 ? "" : n === 1 ? "tomorrow" : at.toLocaleDateString([], { weekday: "short" });
+  const hm = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const left = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  let when;
+  if (it.kind === "timer" && it.live) when = left(at - now);
+  else if (it.kind === "task") when = n === 0 ? "due today" : n === 1 ? "due tomorrow" : n < 0 ? "overdue" : "due " + at.toLocaleDateString([], { day: "numeric", month: "short" });
+  else if (it.all_day) when = n <= 0 ? "today" : dayWord;
+  else when = [dayWord, hm].filter(Boolean).join(" ");
+  return { glyph, text: it.text, when, live: !!(it.kind === "timer" && it.live) };
+}
 
 // routineRow: one of her routines as her Routines card shows it (her panel's routines.nina line, nina-live
 // routines.Host.Items): its name, when it starts and what it does, when it last ran, and what its buttons do. Her own
@@ -183,6 +204,11 @@ class NinaDomainCard extends Base {
   .vl.routines button.rm.sure { background: #b3402a; border-color: transparent; }
   .vl.routines button:disabled { opacity: .5; }
   .vl.timers ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .vl.coming ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .vl.coming li { display: flex; align-items: baseline; gap: 10px; padding: 4px 10px; border-radius: 10px; background: rgba(20,16,14,.55); }
+  .vl.coming .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vl.coming .left { flex: none; opacity: .8; font-variant-numeric: tabular-nums; }
+  .vl.coming .glyph { flex: none; opacity: .7; }
   .vl.timers li { display: flex; align-items: baseline; gap: 10px; padding: 4px 10px; border-radius: 10px; background: rgba(20,16,14,.55); }
   .vl.timers .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vl.timers .left { font-variant-numeric: tabular-nums; font-weight: 600; color: #f0a03c; white-space: nowrap; }
@@ -297,7 +323,8 @@ class NinaDomainCard extends Base {
     const re = this.c.view ? new RegExp(this.c.view) : null, box = this.root.querySelector(".inner");
     // her stations (music.stations) on any card of the music's scene, whatever its view (the Home Assistant plugin's
     // Radio card names only the players): her Radio card's tiles (the user, 2026-12-03)
-    const ls = re ? (bus.view || []).filter((l) => re.test(l.key) || (this.c.scene === "music" && l.key === "music.stations")) : [];
+    let ls = re ? (bus.view || []).filter((l) => re.test(l.key) || (this.c.scene === "music" && l.key === "music.stations")) : [];
+    if (!ls.length && this.c.view_else) ls = (bus.view || []).filter((l) => new RegExp(this.c.view_else).test(l.key)); // a host older than its view
     // her stations only on the card opened large (the Music page, a tap), under its controls: on Home the card is the
     // control (the user, 2026-12-03: focus on control; there may be no station, or many)
     const ctl = !!this.c.controls_only; // only its controls, what plays in its subtitle (the Radio on Home)
@@ -320,6 +347,7 @@ class NinaDomainCard extends Base {
     const fi = this.findEl?.querySelector("input"), typing = fi && (this.root.activeElement === fi || document.activeElement === fi);
     const caret = typing ? [fi.selectionStart, fi.selectionEnd] : null; // the search box keeps its focus across this redraw
     box.replaceChildren(...lines.slice(0, this.c.compact || this.folded ? 2 : 12).map((l) => {
+      if (l.key === "coming.nina" && Array.isArray(l.items)) return this.comingOf(l); // her Agenda: what's coming, by time
       if (/^timer\./.test(l.key) && Array.isArray(l.items)) return this.timersOf(l); // her timers: a list, each counting down
       if (/^routines\./.test(l.key) && Array.isArray(l.items)) return this.routinesOf(l); // her routines: a list, each with its switch
       if (l.key === "music.stations" && Array.isArray(l.items)) return this.stationsOf(l); // her stations: tiles, a tap plays one
@@ -408,6 +436,24 @@ class NinaDomainCard extends Base {
   // person does not like). Each: its name, when it starts and what it does, a switch (on/off: at once), and ✕ to remove
   // it for good (a second tap within three seconds: nothing is removed by one slip; never hers). Her panel's routine
   // action is the person's own hand; what her rules answered when they refused is shown in the row.
+  // comingOf: her Agenda's what's coming (comingRow each), the running timers counting down each second; nothing
+  // coming: its empty line, in her words
+  comingOf(l) {
+    const wrap = document.createElement("div"); wrap.className = "vl coming";
+    if (!l.items.length) { wrap.textContent = (this.c.empty || "Nothing coming.").replace("{who}", who()); return wrap; }
+    const ul = document.createElement("ul"), rows = [];
+    for (const it of l.items.slice(0, this.c.compact || this.folded ? 3 : 12)) {
+      const li = document.createElement("li"), g = document.createElement("span"), t = document.createElement("span"), m = document.createElement("span");
+      g.className = "glyph"; t.className = "what"; m.className = "left";
+      const r = comingRow(it); g.textContent = r.glyph; t.textContent = r.text;
+      rows.push(() => { m.textContent = comingRow(it).when; });
+      li.className = it.kind || ""; li.append(g, t, m); ul.append(li);
+    }
+    const tick = () => rows.forEach((f) => f());
+    tick(); clearInterval(this.tComing);
+    if (l.items.some((it) => it.live)) this.tComing = setInterval(() => (wrap.isConnected ? tick() : clearInterval(this.tComing)), 1000);
+    wrap.append(ul); return wrap;
+  }
   routinesOf(l) {
     const wrap = document.createElement("div"); wrap.className = "vl routines";
     const ul = document.createElement("ul");
