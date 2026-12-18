@@ -1543,6 +1543,20 @@ function googleProjects(gv) {
   };
 }
 
+// sourceChoice: a plugin several marketplaces list (nina-live market onePerName's sources): its card's line ("installed
+// from X", or "from X"), and the choice of marketplace, each with its version, the one shown chosen; null when one
+// marketplace lists it (the user's Pixel, 2026-12-18: two marketplaces, every plugin twice).
+function sourceChoice(p) {
+  const src = p?.sources || [];
+  if (src.length < 2) return null;
+  const inst = src.find((x) => x.installed);
+  return {
+    mark: inst ? `installed from ${inst.marketplace}` : `from ${p.marketplace}`,
+    options: src.map((x) => ({ value: `${p.name}@${x.marketplace}`, selected: x.marketplace === p.marketplace,
+      text: `${x.marketplace}${x.official ? " (official)" : ""} · ${x.version || "?"}${x.installed ? " · installed" : ""}` })),
+  };
+}
+
 function resultActions(r) {
   const fix = !!(r && !r.ok);
   return { open: fix && r.open ? r.open : "", openTitle: (fix && r.open_title) || "Open the page", check: (fix && r.retry) || "Check" };
@@ -1903,7 +1917,8 @@ class NinaPluginsCard extends NinaBase {
       const used = this.used?.has(p.name) && !p.installed; // her deployment's own (its config), not installed from here
       pill.textContent = p.builtin ? (p.installed ? "built in, updated" : "built in") : p.installed ? "installed" : used ? "in use" : (p.kind || "plugin");
       if (used) pill.className = "pill ruled";
-      const d = document.createElement("div"); d.textContent = (p.description || "") + (p.version ? ` · ${p.version}` : "") + (p.marketplace ? ` · from ${p.marketplace}` : "");
+      const sc = sourceChoice(p); // listed by several marketplaces: one card, the others a choice (nina-live onePerName)
+      const d = document.createElement("div"); d.textContent = (p.description || "") + (p.version ? ` · ${p.version}` : "") + (p.marketplace ? ` · ${sc?.mark || "from " + p.marketplace}` : "");
       what.append(b, pill, d);
       // Configure: its settings card on this page (configCard), first of its buttons; none: no button
       const configure = () => {
@@ -1930,11 +1945,23 @@ class NinaPluginsCard extends NinaBase {
         if (p.version && inst.version && p.version !== inst.version) mini(`Upgrade to ${p.version}`, "plugin_upgrade", `upgrading ${p.name}…`);
         if (inst.previous) mini(`Roll back to ${inst.previous}`, "plugin_rollback", `rolling ${p.name} back…`);
       } else { row.append(what); configure(); }
+      let pick = null; // its marketplaces, when several list it: Install from the one chosen; installed, Switch to another
+      if (sc && !used) {
+        pick = document.createElement("select"); pick.className = "src"; pick.title = `${p.name} is listed by ${sc.options.length} marketplaces`;
+        for (const x of sc.options) { const o = document.createElement("option"); o.value = x.value; o.textContent = x.text; o.selected = x.selected; pick.append(o); }
+        row.append(pick);
+        if (p.installed) {
+          const sw = document.createElement("button"); sw.className = "ghost"; sw.textContent = "Switch";
+          sw.title = "Install it from the marketplace chosen instead";
+          sw.addEventListener("click", () => { if (pick.value !== `${p.name}@${p.marketplace}`) this.act("plugin_switch", pick.value, `switching ${p.name}…`); });
+          row.append(sw);
+        }
+      }
       if ((!p.builtin || p.upgradable) && !used) { // a builtin with a data part: its update installs here, uninstalled it is the app's own again
         const btn = document.createElement("button"); btn.className = p.installed ? "ghost" : "";
         btn.textContent = p.builtin ? (p.installed ? "Use the app's own" : "Update") : p.installed ? "Uninstall" : "Install";
         const id = p.marketplace ? `${p.name}@${p.marketplace}` : p.name;
-        btn.addEventListener("click", () => p.installed ? this.act("plugin_uninstall", p.name, `uninstalling ${p.name}…`) : this.act("plugin_install", id, `installing ${p.name}…`));
+        btn.addEventListener("click", () => p.installed ? this.act("plugin_uninstall", p.name, `uninstalling ${p.name}…`) : this.act("plugin_install", pick ? pick.value : id, `installing ${p.name}…`));
         row.append(btn);
       }
       return row;
