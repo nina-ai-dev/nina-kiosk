@@ -371,7 +371,7 @@ class NinaCard extends HTMLElement {
         sq(".sdock").addEventListener("click", () => this.stageMin());
         sq(".sfull").addEventListener("click", () => this.stageFull(!this.stg?.full));
         document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && this.stg?.full) this.stageFull(false); }); // Esc
-        sq(".sclose").addEventListener("click", () => this.stageEnd());
+        sq(".sclose").addEventListener("click", () => this.stageClose());
         this.root.querySelectorAll(".sctl button[data-f]").forEach((b) => b.addEventListener("click", () => this.stageAct(b.dataset.f)));
         // Add photos on the gallery, after its controls (the user, 2026-12-07: the natural place to share photos, not
         // her settings): Google Photos' picker for the album shown; its QR comes over the slideshow (.pick)
@@ -1018,6 +1018,14 @@ class NinaCard extends HTMLElement {
   lowMemory(critical) {
     const st = this.stg;
     if (st?.what === "videos" && (!st.playing || (critical && (st.min || document.hidden)))) this.stageEnd();
+  }
+  // stageClose: the person's ✕: closed, and her panel told (stage_closed), so her voice does not go on believing it shown
+  // (Pascal, 2026-12-19, R10 S2/S4: "Show me my photos." after a ✕ was no screen call). Her own close (stageEv) tells
+  // nothing: her screen tool knows. A Nina without the action answers an error, and it is nothing to the person.
+  stageClose() {
+    const what = this.stg?.what;
+    this.stageEnd();
+    if (what) this.api("/api/do", { action: "stage_closed", arg: what }).catch(() => {});
   }
   stageEnd(quiet) { // closed: the player gone, nothing left running
     const st = this.stg; if (!st) return;
