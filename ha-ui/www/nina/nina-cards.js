@@ -1859,6 +1859,10 @@ function pluginTally(plugins, installed, used) {
 // cards, the id config-NAME on its first), and the plugin's row in the list below offers Configure when the page has
 // one: a jump to that card on the same page, nothing more (the user, 2026-12-12). A plugin with no settings has no
 // card and so no button; so does a page without her Settings beside the list (Home Assistant's own dashboard).
+// testHere: her Plugins card offers Test on a plugin's row when the plugin is hers (installed, or in use by her
+// config) and its settings card has no Test of its own (that card's Test is its own check): every plugin answers "is
+// it working?", in her host's words when it brings no check (G1, nina-live plugintest.go; the Play testers)
+const testHere = (p, v, used) => !!(p && (p.installed || used)) && !(v?.settings || []).some((c) => c.name === p.name && c.test);
 const configId = (name) => (/^[a-z0-9][a-z0-9-]{0,63}$/.test(name || "") ? `config-${name}` : "");
 function configCard(doc, name) { const id = configId(name); return (id && doc?.getElementById?.(id)) || null; }
 function goConfigure(doc, name) {
@@ -1968,6 +1972,10 @@ class NinaPluginsCard extends NinaBase {
           sw.addEventListener("click", () => { if (pick.value !== `${p.name}@${p.marketplace}`) this.act("plugin_switch", pick.value, `switching ${p.name}…`); });
           row.append(sw);
         }
+      }
+      if (testHere(p, v, used)) { // is it working? her host's words when it has no check of its own
+        const t = document.createElement("button"); t.className = "ghost"; t.textContent = "Test"; t.title = `whether ${p.name} is working`;
+        t.addEventListener("click", () => this.act("plugin_test", p.name, `testing ${p.name}…`)); row.append(t);
       }
       if ((!p.builtin || p.upgradable) && !used) { // a builtin with a data part: its update installs here, uninstalled it is the app's own again
         const btn = document.createElement("button"); btn.className = p.installed ? "ghost" : "";
