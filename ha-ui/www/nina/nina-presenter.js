@@ -231,7 +231,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
           case "bare_name": this.bare = e.seq; this.bareText = null; break;
           case "vad_start": if (e.tentative) this.tent.add(e.seq); else { this.listening = e.seq; this.emit(); } break;
           case "vad_end": if (this.listening === e.seq) setTimeout(() => { if (this.listening === e.seq) { this.listening = null; this.emit(); } }, 2500); break;
-          case "barge_duck": this.tent.delete(e.seq); this.listening = e.seq; this.emit(); break; // a voice over hers: shown from now on
+          case "barge_pause": case "barge_duck": this.tent.delete(e.seq); this.listening = e.seq; this.emit(); break; // a voice over hers (she stops; an older voice ducked): shown from now on
           case "interim":
             if (this.tent.has(e.seq) || !e.text || this.closed?.has(e.seq)) break; // a closed utterance: no new bubble
             if (isHerName(e.text, this) && /['"‘’“”()]/.test(e.text)) break; // noise transcribed as her name in quotes ('Nina', 'Elio': whoever is here): not words (it often gets no final to drop it)
