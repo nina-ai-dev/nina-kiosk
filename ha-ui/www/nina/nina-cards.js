@@ -1072,7 +1072,7 @@ class NinaSurprisesCard extends NinaBase {
     this.c = c || {};
     if (this.root) return;
     const el = this.frame("surprise", 1, "mdi:flag", "Surprises", "where her rules did not expect what happened");
-    el.innerHTML = `<div class="list"></div><div class="row"><button class="ask">Tell me about them</button><span class="note">She says it aloud.</span></div>`;
+    el.innerHTML = `<div class="list"></div><div class="row tell"><button class="ask">Tell me about them</button><span class="note">She says it aloud.</span></div>`;
     if (this.c.list_height) this.root.querySelector("ha-card").style.setProperty("--list-height", this.c.list_height);
     this.root.querySelector(".ask").addEventListener("click", () => api("/api/do", { action: "type", arg: "What surprised you?" }).catch(() => {}));
     // her Surprises page as her panel makes it (nina-live explain/page.go; the user, 2026-12-19): one sentence each,
@@ -1085,6 +1085,7 @@ class NinaSurprisesCard extends NinaBase {
         const n = s.count > 1 ? ` <span class="note">×${s.count}</span>` : "";
         return `<div class="item" data-i="${i}" title="Tap when seen: it leaves the list"><div class="when">${t}</div><div class="what"><b>${esc(s.member)}</b>${n}<div>${esc(s.words)}</div></div></div>`;
       }).join("") || `<div class="empty">Nothing has surprised her this week.</div>`;
+      this.root.querySelector(".row.tell").style.display = entries.length ? "" : "none"; // nothing to tell (revisor, 2026-12-19)
       list.querySelectorAll(".item").forEach((el) => el.addEventListener("click", () =>
         api("/api/do", { action: "surprises_seen", arg: JSON.stringify({ ids: entries[+el.dataset.i].ids }) }).catch(() => {})));
     };
