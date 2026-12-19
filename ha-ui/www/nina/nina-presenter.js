@@ -170,7 +170,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
   // template: the card her pages draw for a thing her screen shows (nina-pages.js cardFor: views.json's page, else the
   // page with a card of its scene), for her face card to draw that card over her face upright, as her pages show it
   // beside her (the user, 2026-12-18: the routines glyph upright showed her words, not her Routines card; "a template for
-  // all the visual elements"). null: her pages have no card of it (a web search's news: its words). Her pages are built
+  // all the visual elements"). null: her pages have no card of it (a web search's info: its words). Her pages are built
   // again when her plugins change.
   template(key, g) {
     const tool = g?.tool || { music: "home_music", timers: "home_timers" }[key];

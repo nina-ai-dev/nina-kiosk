@@ -63,3 +63,23 @@ test("her face card draws the template bare; her shell gets ha-icon, not ha-card
   assert.doesNotMatch(src("nina-icons.js"), /define\("ha-card"/);
   assert.match(src("side.html"), /import "\.\/nina-shim\.js"/);
 });
+
+// What surprised her (the flag: narrate SURPRISES) brings her Surprises page up, its card there (the user, 2026-12-19:
+// "When I press the flag ... It showed me the glyph of explain, but when I press explain, it didn't navigate to
+// surprise card on the right side of the screen"). CONTROL: her narration (NARRATE, or no intent) stays Home's.
+test("what surprised her: her Surprises page; her narration: Home", () => {
+  assert.equal(pageOf(pages, views, scenes, "narrate", { intent: "SURPRISES" }), "surprises");
+  assert.equal(pageOf(pages, views, scenes, "narrate", { intent: "NARRATE" }), "home", "CONTROL: her narration");
+  assert.equal(pageOf(pages, views, scenes, "narrate", {}), "home", "CONTROL: no intent");
+});
+
+// A web search's glyph and its card are "info", not "news" (the user, 2026-12-19: "news glyph is actually the search
+// results ... make it universal, just call it info. It's the same on the expanded card"): its scene, and its frames
+// on disk. CONTROL: no scene is called news any more.
+test("a web search's scene is info, its frames there; none is news", () => {
+  assert.equal(scenes.tools.web_search, "info");
+  assert.equal(scenes.frames.info, 2);
+  assert.ok(!("news" in scenes.frames) && !Object.values(scenes.tools).includes("news"), "CONTROL: no news scene");
+  for (let i = 1; i <= scenes.frames.info; i++)
+    assert.ok(readFileSync(new URL(`../www/nina/scenes/info/${i}.webp`, import.meta.url)).length > 0, `frame ${i}`);
+});
