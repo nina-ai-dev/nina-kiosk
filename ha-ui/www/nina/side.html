@@ -59,7 +59,14 @@
     import "./nina-shim.js";
     import { herPages, LOGS, pageOf, stageOwn } from "./nina-pages.js";
     const q = new URLSearchParams(location.search);
-    const state = await fetch("/api/state").then((r) => r.json()).catch(() => ({}));
+    // her state, and the page her tools bring up (views.json) and each tool's scene (scenes.json), all before her tabs
+    // exist: a tab tapped while these were still loading ran go() before what it reads was declared ("Cannot access
+    // 'crumb' before initialization", the phone's baseline, 2026-12-19, T9). No await below the tabs, before go()'s state.
+    const [state, conf, scenes] = await Promise.all([
+      fetch("/api/state").then((r) => r.json()).catch(() => ({})),
+      fetch("views.json").then((r) => r.json()).catch(() => ({})),
+      fetch("scenes/scenes.json").then((r) => r.json()).catch(() => ({ tools: {} })), // which scene each tool is
+    ]);
     const told = state.facts?.settings?.plugins; // [{name, title, web, cards}] or undefined (a panel before plugins)
     const { pages: PAGES, pluginTools } = await herPages(state, q); // her pages and their cards (nina-pages.js: her face card draws the same)
     window.__ninaStage.stand(stageOwn(q), location.origin); // her screen tool's videos and photos over this page (F1), its own sources where none is found
@@ -131,9 +138,7 @@
       if (drag.moved) nav.scrollLeft = drag.left - dx;
     });
     window.addEventListener("pointerup", () => { if (drag?.moved) setTimeout(() => nav.classList.remove("dragging")); drag = null; });
-    // the page her tools bring up (views.json), home again after return_after seconds without another
-    const conf = await fetch("views.json").then((r) => r.json()).catch(() => ({}));
-    const scenes = await fetch("scenes/scenes.json").then((r) => r.json()).catch(() => ({ tools: {} })); // which scene each tool is
+    // the page her tools bring up (views.json, read above), home again after return_after seconds without another
     // opened on a page (her settings, from her app): that page is its home
     const home = q.get("page") && pages[q.get("page")] ? q.get("page") : "home", back = (conf.return_after || 90) * 1000;
     let timer, crumb = null; // crumb: the page Nina brought up (her tool), its glyph shown once it went back home
