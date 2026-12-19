@@ -66,5 +66,19 @@ test("the plugin's row offers Configure only when the page has its card, first o
   // an installed plugin's row: Configure before On / Off / Restart / Upgrade / Roll back / Uninstall; any other row too
   assert.ok(row.indexOf("row.append(what); configure();") > 0 && row.indexOf("row.append(what); configure();") < row.indexOf('mini("On"'));
   assert.match(row, /\} else \{ row\.append\(what\); configure\(\); \}/);
-  assert.equal(row.match(/row\.append\(what\)/g).length, 2);
+  assert.equal(row.match(/row\.append\(what\)/g).length, 3); // the one she ships, an installed one, any other
+  assert.equal(row.match(/row\.append\(what\); configure\(\);/g).length, 3);
+});
+
+test("the plugin she ships (her personality) is installed with her: Off or On, an upgrade from the store, never Uninstall (K2)", () => {
+  const card = src.slice(src.indexOf("class NinaPluginsCard extends NinaBase {"));
+  const row = card.slice(card.indexOf("const rowOf = (p) => {"), card.indexOf("// the branches closed at first"));
+  const shipped = row.slice(row.indexOf("if (p.shipped && !p.installed) {"), row.indexOf("const inst = byName.get(p.name);"));
+  assert.ok(shipped.length > 0);
+  assert.match(shipped, /pill\.textContent = "installed"/);
+  assert.match(shipped, /mini\("Off", "plugin_disable"/);
+  assert.match(shipped, /mini\("On", "plugin_enable"/);
+  assert.match(shipped, /"plugin_install"/);
+  assert.match(shipped, /return row;/);
+  assert.doesNotMatch(shipped, /Uninstall|plugin_uninstall/);
 });

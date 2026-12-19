@@ -1963,6 +1963,18 @@ class NinaPluginsCard extends NinaBase {
         x.addEventListener("click", () => { if (!goConfigure(document, p.name)) q(".msg").textContent = `${p.name}'s settings are not on this page`; });
         row.append(x);
       };
+      if (p.shipped && !p.installed) { // she ships it (her personality: nina-core, the Pocket): installed with her, Off, never Uninstall
+        pill.textContent = "installed"; pill.className = "pill ruled";
+        d.textContent += ` · ships with her${p.shipped_version ? ` (${p.shipped_version})` : ""}`;
+        row.append(what); configure();
+        const mini = (label, action, arg, wait) => { const x = document.createElement("button"); x.className = "ghost"; x.textContent = label;
+          x.addEventListener("click", () => this.act(action, arg, wait)); row.append(x); };
+        if (p.off) mini("On", "plugin_enable", p.name, `turning ${p.name} on…`);
+        else mini("Off", "plugin_disable", p.name, `turning ${p.name} off…`);
+        if (p.version && p.shipped_version && p.version !== p.shipped_version) // the store's later one runs in its place (nina-live withInstalled)
+          mini(`Upgrade to ${p.version}`, "plugin_install", p.marketplace ? `${p.name}@${p.marketplace}` : p.name, `upgrading ${p.name}…`);
+        return row;
+      }
       const inst = byName.get(p.name); // installed: its process and versions (nina-live plugin-lifecycle: supervisor, store)
       if (inst && p.installed && !p.builtin) {
         const is = installedState(inst), st = is.pill;
