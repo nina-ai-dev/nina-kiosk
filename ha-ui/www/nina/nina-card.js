@@ -912,9 +912,16 @@ class NinaCard extends HTMLElement {
       clearTimeout(st.refresh); // Google's URLs last an hour: the list again before then, the place kept
       st.refresh = setTimeout(() => this.stg === st && this.api("/api/do", { action: "album_photos", arg: st.album }).catch(() => {}), 50 * 60000);
     }
-    if (st.urls) { st.urls = urls; return; } // a refresh: the same show
-    for (let i = urls.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [urls[i], urls[j]] = [urls[j], urls[i]]; }
-    st.urls = urls; st.i = -1;
+    // shuffled once, as an order of the list's places: a refresh (Google's list again within the hour, or the second
+    // answer to one ask: her panel's reply and its album_photos event both come here) keeps the show in its order and at
+    // its place (R10 S2/S4, 2026-12-19: the second answer put the list back unshuffled, and ⏮ showed another picture)
+    if (st.urls && st.order?.length === urls.length) { st.urls = st.order.map((k) => urls[k]); return; }
+    const order = urls.map((_, k) => k);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const again = !!st.urls; // an album that changed its length: a new order, the place kept in range
+    st.order = order; st.urls = order.map((k) => urls[k]);
+    if (again) { st.i = Math.min(st.i, st.urls.length - 1); return; }
+    st.i = -1;
     this.stageStep(1);
   }
   stageStep(d) { // d photos on, shown now; the next in 10 s while it plays and is not docked
