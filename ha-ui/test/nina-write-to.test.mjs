@@ -77,3 +77,17 @@ test("text box and mic hint: Say “Hey Elio” once the wake word listens", () 
   off.c.writeWords();
   assert.equal(off.h.textContent, "Tap the mic.", "CONTROL: the wake word off");
 });
+
+// Her camera's numbers in the text box, after its words (the user, 2026-12-19: the box over her page covered its
+// buttons; "you put these numbers there. I need only the activity and the state"). CONTROL: none shown, the words alone.
+test("her camera's line after the text box's words; none, the words alone", () => {
+  const hub = { personas: { active: "nina", list: [{ name: "nina", said: "Nina", stands_in: false }] }, sight: "sight 42% PRESENT" };
+  const { c, input, h } = cardWith(hub, "");
+  c.writeWords();
+  assert.equal(input.placeholder, "Write to Nina…   sight 42% PRESENT");
+  assert.equal(h.textContent, "Write to Nina below.", "the hint keeps its words");
+  hub.sight = "";
+  c.writeWords();
+  assert.equal(input.placeholder, "Write to Nina…");
+  assert.match(card, /addEventListener\?\.\("nina-sight"/, "Nina Pocket's line is listened for");
+});

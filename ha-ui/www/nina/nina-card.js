@@ -43,6 +43,8 @@ import { hub, remote } from "./nina-presenter.js";
 import { cardHTML, tapOf, CHOICE_CSS } from "./nina-choice.js";
 import { who } from "./nina-who.js";
 import { youTube, mediaElements } from "./nina-hush.js";
+// her camera's line (Nina Pocket sends it while shown): into every card's text box (withSight)
+globalThis.addEventListener?.("nina-sight", (e) => { hub.sight = String(e.detail || ""); hub.cards?.forEach((c) => c.writeWords?.()); });
 const ASSETS = new URL(".", import.meta.url).pathname;
 // FIRST_FACE_MS: how long her first face waits for her mood (or a stand-in) before the one kept on this screen
 const FIRST_FACE_MS = 8000;
@@ -58,6 +60,10 @@ const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p
 // user, 2026-12-17), a phone turns by itself; a tablet keeps it (the user, 2026-12-03: a tablet that would not turn).
 // the text box's words, to whoever is here (writeTo)
 function writePlaceholder(n) { return `Write to ${n}…`; }
+// her camera's line in the text box after it, while the person shows it (Nina Pocket's "nina-sight": "sight 42% PRESENT";
+// "" not shown). The user, 2026-12-19, of the box over her page: "it's covering the buttons and I cannot press them ...
+// There is a place ... on the input line, and you put these numbers there. I need only the activity and the state."
+function withSight(words, sight) { return sight ? `${words}   ${sight}` : words; }
 function writeHint(n) { return `Write to ${n} below.`; }
 // the mic's hint: the name on her microphone while her wake word listens this run (her panel's choices.wake_word
 // "on", the person's switch since), else the mic alone (nina-controller, 2026-12-17: "Say “Nina”" with Elio here, and
@@ -507,7 +513,7 @@ class NinaCard extends HTMLElement {
       if (h && (!h.textContent.trim() || MIC_HINT.test(h.textContent))) h.textContent = micHint(n, wakeHeard(hub));
       return;
     }
-    if (i) i.placeholder = writePlaceholder(n);
+    if (i) i.placeholder = withSight(writePlaceholder(n), hub.sight);
     if (h && (!h.textContent.trim() || /^Write to .+ below\.$/.test(h.textContent))) h.textContent = writeHint(n); // not over another line
     // the mic's hint the markup starts with stays the mic's, as it is now: her name ("Say “Hey Elio”") once her wake word
     // is known to listen (the app's screen has a text box too: its hint never followed, 2026-12-18)
