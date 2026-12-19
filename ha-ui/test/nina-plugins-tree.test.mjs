@@ -37,14 +37,12 @@ test("a closed branch says how many are in use, what has an update and what is n
   assert.equal(pluginTally([P("e")], new Map(), undefined), "0 of 1 in use");
 });
 
-test("a plugin her premises keep from starting shows not started and their words, and counts as not running", () => {
+test("an installed plugin's state: running, off, failed; no place keeps one from starting (nina-live 29efca2)", () => {
+  // an older nina-core's "not started" (started false, why) is not a state of hers any more: shown as its process is
   const why = "not started: the office premises (office-worker) do not admit it";
-  assert.deepEqual(installedState({ name: "feeds", started: false, why }), { pill: "not started", line: why, down: true });
-  assert.equal(pluginTally([P("feeds", "", { installed: true })], new Map([["feeds", { started: false, why }]]), undefined),
-    "1 of 1 in use · 1 not running");
-  // CONTROL: running, off, failed: as before
+  assert.deepEqual(installedState({ name: "feeds", state: "ready", started: false, why }), { pill: "ready", line: "", down: false });
   assert.deepEqual(installedState({ state: "ready" }), { pill: "ready", line: "", down: false });
-  assert.deepEqual(installedState({ off: true, started: false, why }), { pill: "off", line: "", down: false }); // off on purpose
+  assert.deepEqual(installedState({ off: true }), { pill: "off", line: "", down: false }); // off on purpose
   assert.deepEqual(installedState({ state: "failed", error: "no" }), { pill: "failed", line: "no", down: true });
   assert.deepEqual(installedState({}), { pill: "", line: "", down: false });
 });

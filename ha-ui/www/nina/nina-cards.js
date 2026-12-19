@@ -1856,12 +1856,11 @@ function pluginTree(plugins, categories) {
   return tree;
 }
 // an installed plugin's state as her card shows it: its pill, a line in words under it, and whether it is not running.
-// Kept from starting by her premises (nina-live: started false, why): "not started" and the premises' words, never a
-// bare "installed" (Pascal, 2026-12-18: feeds on office premises, installed and never run, and nothing said)
+// No place keeps a plugin from starting since nina-live 29efca2 (every installed plugin's tools are hers), so there is
+// no "not started" of a premises' any more.
 function installedState(inst) {
   if (!inst) return { pill: "", line: "", down: false };
   if (inst.off) return { pill: "off", line: "", down: false };
-  if (inst.started === false) return { pill: "not started", line: inst.why || "", down: true };
   if (inst.error && inst.state !== "ready") return { pill: inst.state || "", line: inst.error, down: true };
   return { pill: inst.state || "", line: "", down: false };
 }
@@ -1911,8 +1910,9 @@ class NinaPluginsCard extends NinaBase {
       .pl button { padding: 6px 14px; } .pl { flex-wrap: wrap; } .add { display: flex; gap: 8px; margin-top: 10px; } .add input { flex: 1; min-width: 0; }
       h4 { margin: 12px 0 4px; font-size: .8em; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.6); font-weight: 600; }`;
     const el = this.frame("explain", 2, "mdi:brain", "Plugins", "what she can do, and where it comes from");
-    // prem: several plugins bind her and none is chosen (her panel's market.premises, nina-live app/binding.go): who
-    // they are and how to choose, above the list while it holds (Nina Pocket, 2026-12-12: only her log said it)
+    // prem: two installed plugins each bring a whole set of rules and neither contains the other's (her panel's
+    // market.premises, nina-live app/binding.go premisesChoice): which one she runs and how to run the other, above
+    // the list while it holds (Nina Pocket, 2026-12-12: only her log said it)
     el.innerHTML = `<div class="note prem" hidden></div><h4>Available</h4><div class="list"><div class="empty">…</div></div>
 
       <h4>Marketplaces</h4><div class="mks"></div>
@@ -1975,8 +1975,9 @@ class NinaPluginsCard extends NinaBase {
         const mini = (label, action, wait) => { const x = document.createElement("button"); x.className = "ghost"; x.textContent = label;
           x.addEventListener("click", () => this.act(action, p.name, wait)); row.append(x); };
         if (inst.off) mini("On", "plugin_enable", `turning ${p.name} on…`);
-        // Off for every installed plugin, with a process or without one: a plugin that only binds her to a place
-        // (household, office-worker) had no Off, and Off is how the person chooses between two of them (2026-12-12)
+        // Off for every installed plugin, with a process or without one: a plugin of rules only (household,
+        // personality) had no Off, and Off is how the person chooses which image runs when two do not contain each
+        // other (2026-12-12; nina-live binding.go: the widest of those left on runs)
         else { mini("Off", "plugin_disable", `turning ${p.name} off…`); if (inst.state) mini("Restart", "plugin_restart", `restarting ${p.name}…`); }
         if (p.version && inst.version && p.version !== inst.version) mini(`Upgrade to ${p.version}`, "plugin_upgrade", `upgrading ${p.name}…`);
         if (inst.previous) mini(`Roll back to ${inst.previous}`, "plugin_rollback", `rolling ${p.name} back…`);
