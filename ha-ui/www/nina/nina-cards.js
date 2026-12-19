@@ -41,6 +41,7 @@ class NinaSettingsCard extends NinaBase {
       <div class="row"><label>Do not disturb</label><label class="note" style="flex:1"><input type="checkbox" class="dndw"> she keeps plain things to herself; anything urgent is still told</label><span class="note dndnow"></span></div>
       <div class="dndspans"></div>
       <div class="row"><label></label><button class="ghost dndadd" title="A time of day when do-not-disturb turns on by itself, as on a phone">Add a time</button><span class="note dndmsg"></span></div>
+      <div class="row"><label>Greeting</label><label class="note" style="flex:1"><input type="checkbox" class="greetw"> she greets whoever comes in after the place was empty, and may make a remark to somebody who stays; how far she goes is her mood's</label><span class="note greetmsg"></span></div>
       <div class="row"><label>Temperament</label><input type="range" class="w0" min="0" max="1" step="0.05"><span class="val v0"></span></div>
       <div class="row"><label>The hour</label><input type="range" class="w1" min="0" max="1" step="0.05"><span class="val v1"></span></div>
       <div class="row"><label>Activity</label><input type="range" class="w2" min="0" max="1" step="0.05"><span class="val v2"></span></div>
@@ -67,6 +68,7 @@ class NinaSettingsCard extends NinaBase {
       q(".noisef").style.display = s.choices?.noise_filter ? "" : "none";
       q(".noisew").checked = !!s.prefs?.noise_filter;
       takeDND(st.dnd);
+      q(".greetw").checked = !!st.greet;
       const w = st.weights || [0.45, 0.45, 0.1];
       q(".w0").value = w[0]; q(".w1").value = w[1]; q(".w2").value = w[2];
       q(".ms").value = parseInt(st.min_stay) * (String(st.min_stay).includes("h") ? 60 : 1) + (String(st.min_stay).match(/h(\d+)m/) ? +String(st.min_stay).match(/h(\d+)m/)[1] : 0) || 90;
@@ -120,7 +122,12 @@ class NinaSettingsCard extends NinaBase {
       catch (e) { q(".dndmsg").textContent = "not saved: " + e; }
     });
     q(".dndadd").addEventListener("click", () => { spans.push({ from: "22:00", to: "07:00" }); drawSpans(); saveSpans(); });
-    stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings") takeDND(e.dnd); });
+    stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings") { takeDND(e.dnd); q(".greetw").checked = !!e.greet; } });
+    // her greeting: her own setting, off until turned on (nina-live core/greet.go: her mood decides how far she goes)
+    q(".greetw").addEventListener("change", async () => {
+      try { const r = await api("/api/do", { action: "greet", arg: q(".greetw").checked ? "on" : "off" }); if (r?.error) throw r.error; q(".greetmsg").textContent = ""; }
+      catch (e) { q(".greetmsg").textContent = "not saved: " + e; }
+    });
     q(".wakew").addEventListener("change", async () => {
       try { const r = await api("/api/prefs", { wake_word: q(".wakew").checked }); if (r?.error) throw r.error; q(".msg").textContent = "the wake word: at her next start"; }
       catch (e) { q(".msg").textContent = "not saved: " + e; }
