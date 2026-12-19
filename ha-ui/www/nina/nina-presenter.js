@@ -215,6 +215,9 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
         const e = JSON.parse(m.data);
         switch (e.ev) {
           case "photos_pick": // add_photos (nina-live services/google): the Picker's QR until it ends
+            // the end of a picking another replaced comes after the new one's open: it names its own (nina-live
+            // app/photos.go), and the QR shown stays (Pascal, 2026-12-19, R10 S4: it closed the new QR at once)
+            if (e.state !== "open" && e.id && this.pick?.id && e.id !== this.pick.id) break;
             this.pick = e.state === "open" ? e : e.state === "copying" ? Object.assign({}, this.pick, { copying: true }) : null;
             if (e.state !== "open" && e.state !== "copying") this.pickNote = { at: Date.now(),
               text: e.state === "done" ? `${e.copied || 0} photo${e.copied === 1 ? "" : "s"} added to ${e.album || "her album"}` :
