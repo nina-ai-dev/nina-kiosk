@@ -78,16 +78,23 @@ test("text box and mic hint: Say “Hey Elio” once the wake word listens", () 
   assert.equal(off.h.textContent, "Tap the mic.", "CONTROL: the wake word off");
 });
 
-// Her camera's numbers in the text box, after its words (the user, 2026-12-19: the box over her page covered its
-// buttons; "you put these numbers there. I need only the activity and the state"). CONTROL: none shown, the words alone.
-test("her camera's line after the text box's words; none, the words alone", () => {
+// Her camera's numbers on the screen's bottom edge, not in the text box (the user, 2026-12-19: over her page they covered
+// its buttons; in the text box they sat "right over the input field ... Move it a bit lower. just on the margin").
+// CONTROL: none shown, the line hidden; the text box keeps its own words either way.
+test("her camera's line on the bottom edge, through to what is under it; the text box its own words", () => {
+  const show = new Function("hub", `return class { ${slice("  showSight() {", "  writeTo() {")} };`);
   const hub = { personas: { active: "nina", list: [{ name: "nina", said: "Nina", stands_in: false }] }, sight: "sight 42% PRESENT" };
-  const { c, input, h } = cardWith(hub, "");
-  c.writeWords();
-  assert.equal(input.placeholder, "Write to Nina…   sight 42% PRESENT");
-  assert.equal(h.textContent, "Write to Nina below.", "the hint keeps its words");
+  const line = { textContent: "", hidden: true }, C = show(hub), c = new C();
+  c.root = { querySelector: (s) => (s === ".sightline" ? line : null) };
+  c.showSight();
+  assert.equal(line.textContent, "sight 42% PRESENT");
+  assert.equal(line.hidden, false);
   hub.sight = "";
-  c.writeWords();
-  assert.equal(input.placeholder, "Write to Nina…");
+  c.showSight();
+  assert.equal(line.hidden, true, "CONTROL: none shown, hidden");
+  const { c: w, input } = cardWith({ ...hub, sight: "sight 42% PRESENT" }, "");
+  w.writeWords();
+  assert.equal(input.placeholder, "Write to Nina…", "the text box keeps its own words");
+  assert.match(card, /\.sightline \{[^}]*bottom: 1px;[^}]*pointer-events: none;/, "on the bottom edge, taps go through it");
   assert.match(card, /addEventListener\?\.\("nina-sight"/, "Nina Pocket's line is listened for");
 });

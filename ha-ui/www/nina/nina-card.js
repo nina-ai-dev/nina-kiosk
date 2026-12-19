@@ -43,8 +43,8 @@ import { hub, remote } from "./nina-presenter.js";
 import { cardHTML, tapOf, CHOICE_CSS } from "./nina-choice.js";
 import { who } from "./nina-who.js";
 import { youTube, mediaElements } from "./nina-hush.js";
-// her camera's line (Nina Pocket sends it while shown): into every card's text box (withSight)
-globalThis.addEventListener?.("nina-sight", (e) => { hub.sight = String(e.detail || ""); hub.cards?.forEach((c) => c.writeWords?.()); });
+// her camera's line (Nina Pocket sends it while shown): on every card's bottom edge (showSight)
+globalThis.addEventListener?.("nina-sight", (e) => { hub.sight = String(e.detail || ""); hub.cards?.forEach((c) => c.showSight?.()); });
 const ASSETS = new URL(".", import.meta.url).pathname;
 // FIRST_FACE_MS: how long her first face waits for her mood (or a stand-in) before the one kept on this screen
 const FIRST_FACE_MS = 8000;
@@ -60,10 +60,6 @@ const attending = () => { const p = hub.presence; return !!p && (p.inReach || (p
 // user, 2026-12-17), a phone turns by itself; a tablet keeps it (the user, 2026-12-03: a tablet that would not turn).
 // the text box's words, to whoever is here (writeTo)
 function writePlaceholder(n) { return `Write to ${n}…`; }
-// her camera's line in the text box after it, while the person shows it (Nina Pocket's "nina-sight": "sight 42% PRESENT";
-// "" not shown). The user, 2026-12-19, of the box over her page: "it's covering the buttons and I cannot press them ...
-// There is a place ... on the input line, and you put these numbers there. I need only the activity and the state."
-function withSight(words, sight) { return sight ? `${words}   ${sight}` : words; }
 function writeHint(n) { return `Write to ${n} below.`; }
 // the mic's hint: the name on her microphone while her wake word listens this run (her panel's choices.wake_word
 // "on", the person's switch since), else the mic alone (nina-controller, 2026-12-17: "Say “Nina”" with Elio here, and
@@ -181,6 +177,10 @@ class NinaCard extends HTMLElement {
     75% { transform: translate(3px, 0) rotate(.7deg) scale(1.044); } }
   .face::after { content: ""; position: absolute; inset: 0;
                  background: linear-gradient(to bottom, rgba(20,16,14,.55) 0, transparent 18%, transparent 55%, rgba(20,16,14,.6) 100%); }
+  /* her camera's line, on the screen's bottom edge below the text box, through to what is under it (the user,
+     2026-12-19: in the text box it sat "right over the input field ... Move it a bit lower. just on the margin") */
+  .sightline { position: absolute; right: 12px; bottom: 1px; z-index: 1; font-size: 10px; line-height: 12px; opacity: .75;
+    color: #fff; text-shadow: 0 0 2px #000; pointer-events: none; white-space: nowrap; } .sightline[hidden] { display: none; }
   .credit { position: absolute; left: 10px; bottom: 6px; z-index: 1; font-size: 10px; letter-spacing: .02em;
             color: rgba(255,255,255,.55); }
   .face:not([hidden]) ~ .top .name, .face:not([hidden]) ~ .top .state { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
@@ -294,6 +294,7 @@ class NinaCard extends HTMLElement {
   <div class="chat"></div>
   <div class="hint">${micHint("Nina", false)}</div>
   <form class="say" hidden><input placeholder="${writePlaceholder("Nina")}" enterkeyhint="send" autocomplete="off"><button>Send</button></form>
+  <div class="sightline" hidden></div>
   <div class="credit" hidden>Claudia by anabology · AI-generated</div>
 </ha-card>`;
       // her first face waits for who she is now (her mood's look, or a stand-in), so the page does not show one face and
@@ -503,6 +504,13 @@ class NinaCard extends HTMLElement {
   }
   // writeTo: whom the text box writes to: the persona standing in now (its name as written), else Nina (the user,
   // 2026-12-17: with Elio here it still said "Write to Nina…" and "Write to her below."; by name, no pronoun guessed)
+  // showSight: her camera's line (hub.sight, Nina Pocket's "nina-sight"), on the bottom edge; "" none
+  showSight() {
+    const el = this.root?.querySelector(".sightline");
+    if (!el) return;
+    el.textContent = hub.sight || "";
+    el.hidden = !hub.sight;
+  }
   writeTo() { return this.standIn()?.said || who(hub); } // before her personas are known: the name kept from her last run
   writeWords() {
     if (!this.root) return;
@@ -513,7 +521,7 @@ class NinaCard extends HTMLElement {
       if (h && (!h.textContent.trim() || MIC_HINT.test(h.textContent))) h.textContent = micHint(n, wakeHeard(hub));
       return;
     }
-    if (i) i.placeholder = withSight(writePlaceholder(n), hub.sight);
+    if (i) i.placeholder = writePlaceholder(n);
     if (h && (!h.textContent.trim() || /^Write to .+ below\.$/.test(h.textContent))) h.textContent = writeHint(n); // not over another line
     // the mic's hint the markup starts with stays the mic's, as it is now: her name ("Say “Hey Elio”") once her wake word
     // is known to listen (the app's screen has a text box too: its hint never followed, 2026-12-18)
