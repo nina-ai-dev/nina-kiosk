@@ -250,9 +250,9 @@ class NinaCard extends HTMLElement {
   .off { color: var(--secondary-text-color); font-size: .85em; text-align: center; }
   .hint { margin: auto; color: var(--secondary-text-color); text-align: center; line-height: 1.6; opacity: .8; }
   .chat:not(:empty) + .hint { display: none; }
-  .pick { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 6; /* over the slideshow (4): its Add photos opens it */ text-align: center;
+  ha-card > .pick { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 6; /* over the slideshow (4): its Add photos opens it; ha-card > as the stage's, or ha-card > :not(.face) (z 1, relative) wins */ text-align: center;
           background: rgba(0,0,0,.72); color: #fff; padding: 14px; border-radius: 14px; width: min(86%, 280px); box-sizing: border-box; }
-  .pick[hidden] { display: none; }
+  ha-card > .pick[hidden] { display: none; }
   .pick img { width: 220px; height: 220px; background: #fff; padding: 10px; border-radius: 12px; display: block; margin: 0 auto 8px; }
   .pickn { font-size: .92em; line-height: 1.35; }
   .pickx { margin-top: 8px; font: inherit; font-size: .85em; padding: 4px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.5);
