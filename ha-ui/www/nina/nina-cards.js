@@ -1548,6 +1548,20 @@ function googleProjects(gv) {
 // sourceChoice: a plugin several marketplaces list (nina-live market onePerName's sources): its card's line ("installed
 // from X", or "from X"), and the choice of marketplace, each with its version, the one shown chosen; null when one
 // marketplace lists it (the user's Pixel, 2026-12-18: two marketplaces, every plugin twice).
+// offeredHere: her store's plugins on this device: one for another device (v.target: host, android, ios; its targets,
+// its plugin.yaml's) or needing what this deployment has not (v.has) is not offered; one installed stays listed
+function offeredHere(v) {
+  const has = new Set(v.has || []);
+  const forHere = (p) => !v.target || !(p.targets || []).length || p.targets.includes(v.target);
+  return (v.available || []).filter((p) => p.installed || (forHere(p) && !(p.needs || []).some((n) => !has.has(n))));
+}
+
+// targetsLine: the devices a plugin is deployed on (its plugin.yaml's targets), as her store says them
+const TARGET_WORDS = { host: "computers", android: "Android", ios: "iPhone and iPad" };
+function targetsLine(ts) {
+  return (ts || []).length ? ` · for ${ts.map((t) => TARGET_WORDS[t] || t).join(" and ")}` : "";
+}
+
 function sourceChoice(p) {
   const src = p?.sources || [];
   if (src.length < 2) return null;
@@ -1922,9 +1936,8 @@ class NinaPluginsCard extends NinaBase {
     if (v.last) q(".msg").textContent = v.last;
     const prem = q(".prem"); prem.hidden = !v.premises; prem.textContent = v.premises || "";
     const list = q(".list"); list.replaceChildren();
-    const has = new Set(v.has || []); // what this deployment has: a plugin needing more is not offered (installed ones stay)
     const byName = new Map((v.installed || []).map((i) => [i.name, i]));
-    const offered = (v.available || []).filter((p) => p.installed || !(p.needs || []).some((n) => !has.has(n)));
+    const offered = offeredHere(v);
     const rowOf = (p) => {
       const row = document.createElement("div"); row.className = "pl";
       const what = document.createElement("div"); what.className = "what";
@@ -1934,7 +1947,7 @@ class NinaPluginsCard extends NinaBase {
       pill.textContent = p.builtin ? (p.installed ? "built in, updated" : "built in") : p.installed ? "installed" : used ? "in use" : (p.kind || "plugin");
       if (used) pill.className = "pill ruled";
       const sc = sourceChoice(p); // listed by several marketplaces: one card, the others a choice (nina-live onePerName)
-      const d = document.createElement("div"); d.textContent = (p.description || "") + (p.version ? ` · ${p.version}` : "") + (p.marketplace ? ` · ${sc?.mark || "from " + p.marketplace}` : "");
+      const d = document.createElement("div"); d.textContent = (p.description || "") + (p.version ? ` · ${p.version}` : "") + (p.marketplace ? ` · ${sc?.mark || "from " + p.marketplace}` : "") + targetsLine(p.targets);
       what.append(b, pill, d);
       // Configure: its settings card on this page (configCard), first of its buttons; none: no button
       const configure = () => {
