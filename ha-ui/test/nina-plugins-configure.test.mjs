@@ -80,5 +80,5 @@ test("the plugin she ships (her personality) is installed with her: Off or On, a
   assert.match(shipped, /mini\("On", "plugin_enable"/);
   assert.match(shipped, /"plugin_install"/);
   assert.match(shipped, /return row;/);
-  assert.doesNotMatch(shipped, /Uninstall|plugin_uninstall/);
+  assert.doesNotMatch(shipped, /plugin_uninstall|"Uninstall"/); // its comment may say "never Uninstall"
 });
