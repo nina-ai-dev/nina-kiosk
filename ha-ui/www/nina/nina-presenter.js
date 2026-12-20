@@ -12,19 +12,10 @@
 import { upsert } from "./nina-choice.js"; // her choice cards in the chat
 import { who, told, isHerName } from "./nina-who.js";
 import { hushKeeper } from "./nina-hush.js";
+import { port } from "./nina-port.js"; // how her screens reach her panel: the only transport
 
 const HERE = new URL(".", import.meta.url); // her screens' files (views.json, the scenes), beside this one
-export const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
-  const t = new EventTarget();
-  const open = () => {
-    const es = new EventSource(`${panel}/api/events`);
-    for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-    es.onopen = () => t.dispatchEvent(new Event("up"));
-    es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-  };
-  open();
-  return t;
-})());
+export const ninaStream = (panel) => port(panel).stream(); // her panel's one stream a page (nina-port.js)
 
 export const hub = window.__ninaHub || (window.__ninaHub = {
   msgs: [], status: null, prefs: null, cards: new Set(), started: false, said: "", nina: null, panel: null,
@@ -179,7 +170,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     if (!this.tpl || this.tplSig !== sig) {
       this.tplSig = sig;
       const json = (u) => fetch(u).then((r) => r.json()).catch(() => ({}));
-      this.tpl = Promise.all([import("./nina-pages.js"), json(this.panel + "/api/state"),
+      this.tpl = Promise.all([import("./nina-pages.js"), port(this.panel).state().catch(() => ({})),
         json(new URL("views.json", HERE)), json(new URL("scenes/scenes.json", HERE))])
         .then(async ([m, state, conf, scenes]) => {
           const { pages, pluginTools } = await m.herPages(state);
@@ -194,8 +185,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     clearTimeout(this.saveT);
     this.saveT = setTimeout(() => {
       const s = this.screen, stg = s.stg ? { what: s.stg.what, o: s.stg.o || {}, min: !!s.stg.min } : null;
-      fetch(this.panel + "/api/screen", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guests: s.guests || {}, openGuest: s.openGuest || null, stg }) }).catch(() => {});
+      port(this.panel).screen({ guests: s.guests || {}, openGuest: s.openGuest || null, stg }).catch(() => {});
     }, 500);
   },
   start(panel) {
@@ -203,11 +193,11 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     this.started = true; this.panel = panel;
     const stream = ninaStream(panel);
     const connect = () => { // her state, at the start and on each reconnect
-      fetch(panel + "/api/state").then((r) => r.json()).then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); this.screenFrom(s.facts?.screen); })
+      port(panel).state().then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); this.screenFrom(s.facts?.screen); })
         .catch(() => { this.status = null; this.emit(); });
     };
     // the conversation so far (her panel's /api/conversation): a page starting shows it, as a screen that was there would
-    fetch(panel + "/api/conversation").then((r) => r.json()).then((evs) => { if (!this.msgs.length && Array.isArray(evs)) this.history(evs); }).catch(() => {});
+    port(panel).conversation().then((evs) => { if (!this.msgs.length && Array.isArray(evs)) this.history(evs); }).catch(() => {});
     {
       const es = stream;
       es.addEventListener("status", (m) => { this.status = JSON.parse(m.data); this.emit(); });
@@ -297,8 +287,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
             // does (fsttm-live "shown" → "delivered"); a card's options said in it are then heard (choice-cards)
             const words = String(e.said || this.said || "").trim();
             if (words && !(typeof document !== "undefined" && document.visibilityState === "hidden"))
-              fetch(this.panel + "/api/do", { method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "shown", arg: words }) }).catch(() => {});
+              port(this.panel).act("shown", words).catch(() => {});
             this.nina = null; this.said = ""; break;
           }
           case "explanation": // her explanation, ready: on the card her narrate tool opened and in the chat at once, read aloud
@@ -350,7 +339,7 @@ export const remote = {
   },
   open() {
     if (this.ws && this.ws.readyState < 2) return;
-    const ws = new WebSocket(this.panel.replace(/^http/, "ws") + "/api/audio");
+    const ws = port(this.panel).audio();
     ws.binaryType = "arraybuffer";
     ws.onopen = () => this.sync();
     ws.onmessage = (m) => {

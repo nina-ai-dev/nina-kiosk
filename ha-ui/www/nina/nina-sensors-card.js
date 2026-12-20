@@ -20,7 +20,7 @@
 // whether she tells of it. A room with no reading now is not touchable (her host reads nothing of it: core.ReadPlace).
 // The machine is not a place: its block is not either.
 import "./nina-cards.js";
-const { Base, api, stream } = window.Nina;
+const { Base, port: P, stream } = window.Nina; // P: her panel's protocol (nina-port.js)
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const ROOMS = "rooms.nina";
 
@@ -97,9 +97,9 @@ class NinaSensorsCard extends Base {
       if (e.ev === "view") this.view(e.lines);
       else if (e.ev === "plugin" && e.plugin === "host" && e.event === "host_state") { this.host = e; this.draw(); }
     });
-    api("/api/state").then((s) => { if (this.rooms === null && s.facts?.view) this.view(s.facts.view.lines); }).catch(() => {});
+    P.state().then((s) => { if (this.rooms === null && s.facts?.view) this.view(s.facts.view.lines); }).catch(() => {});
     // the machine's state, once (no host plugin: an error, and no row)
-    api("/api/do", { action: "plugin_call", arg: JSON.stringify({ plugin: "host", path: "/ui/state", body: {} }) }).catch(() => {});
+    P.act("plugin_call", JSON.stringify({ plugin: "host", path: "/ui/state", body: {} })).catch(() => {});
     this.draw();
   }
   // touch: a pointing at a room, sent as its item (the reference only); marked until another is touched

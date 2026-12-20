@@ -40,6 +40,7 @@ const EXPAND = import(new URL(`nina-expand.js?v=m${Math.floor(Date.now() / 60000
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
 import { hub, remote } from "./nina-presenter.js";
+import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
 import { cardHTML, tapOf, CHOICE_CSS } from "./nina-choice.js";
 import { who } from "./nina-who.js";
 import { youTube, mediaElements } from "./nina-hush.js";
@@ -90,7 +91,7 @@ class NinaCard extends HTMLElement {
   setConfig(c) {
     this.toggleAttribute("lite", !!c.lite); // a small device: no blur over her face
     this.c = Object.assign({ max_messages: 20, message_max_age: 300 }, c || {});
-    this.panel = this.c.panel || (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`));
+    this.panel = panelOf(this.c);
     if (!this.root) {
       this.root = this.attachShadow({ mode: "open" });
       this.root.innerHTML = `
@@ -319,7 +320,7 @@ class NinaCard extends HTMLElement {
           const t = i.value.trim();
           if (!t) return;
           i.value = "";
-          this.api("/api/do", { action: "type", arg: t }).catch(() => {});
+          this.act("type", t).catch(() => {});
         });
       }
       if (this.c.height) this.root.querySelector("ha-card").style.height = this.c.height;
@@ -340,7 +341,7 @@ class NinaCard extends HTMLElement {
       // dashboard, its default dashboard, the sidebar there leads back to hers)
       // ⚑: what surprised her (asked as if typed: she answers with the explain tool's SURPRISES)
       this.root.querySelector(".flag").addEventListener("click", () =>
-        this.api("/api/do", { action: "type", arg: "What surprised you?" }).catch(() => {}));
+        this.act("type", "What surprised you?").catch(() => {}));
       { // her orb, her wake indicator: a click or a tap wakes her, as someone stepping up does (the user, 2026-12-05:
         // it opened a second Nina card, not wanted); she sleeps again if nobody speaks to her
         const orb = this.root.querySelector(".orb");
@@ -348,7 +349,7 @@ class NinaCard extends HTMLElement {
         orb.setAttribute("role", "button"); orb.setAttribute("aria-label", orb.title); orb.tabIndex = 0;
         const wake = () => {
           if (deafAsleep() && !window.NinaApp.get("mic")) { window.NinaApp.set("mic", true); setTimeout(() => hub.emit(), 50); } // deafAsleep: her ears on to wake
-          return this.api("/api/do", { action: "wake", arg: "" }).catch(() => this.state("her panel is not reachable"));
+          return this.act("wake", "").catch(() => this.state("her panel is not reachable"));
         };
         orb.addEventListener("click", wake);
         orb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
@@ -402,7 +403,7 @@ class NinaCard extends HTMLElement {
           const go = () => {
             const album = name.value.trim() || this.stg?.o?.album || "";
             close();
-            this.api("/api/do", { action: "pick_photos", arg: album })
+            this.act("pick_photos", album)
               .then((r) => { if (r?.error) this.state("no picker: " + r.error); else this.state(`opening the photo picker for ${album || "Nina's gallery"}…`); })
               .catch(() => this.state("her panel is not reachable"));
           };
@@ -421,14 +422,14 @@ class NinaCard extends HTMLElement {
       if (this.c.add_photos) { // config add_photos: Google Photos' picker into her album (its QR: photos_pick); not in her app's bar (the user, 2026-11-28: its own design later)
         const ph = this.root.querySelector("button.addph");
         ph.style.display = "";
-        ph.addEventListener("click", () => this.api("/api/do", { action: "pick_photos", arg: "" })
+        ph.addEventListener("click", () => this.act("pick_photos", "")
           .then((r) => { if (r?.error) this.state("no picker: " + r.error); else this.state("opening the photo picker…"); })
           .catch(() => this.state("her panel is not reachable")));
       }
       // the picker's Close: its QR away without reloading the page (the user, 2026-12-07); she stops waiting for it
       this.root.querySelector(".pickx").addEventListener("click", () => {
         this.root.querySelector(".pick").hidden = true;
-        this.api("/api/do", { action: "pick_photos_cancel", arg: "" }).catch(() => {});
+        this.act("pick_photos_cancel", "").catch(() => {});
       });
       { // Home: the right panel's Home tab, from wherever she is (another of her pages, her settings, Home Assistant full)
         // (the user, 2026-12-05: hard to come back from another card; the same icon as that tab)
@@ -453,7 +454,7 @@ class NinaCard extends HTMLElement {
           document.addEventListener("nina-gesture", (ev) => {
             const item = ev.detail?.item;
             if (!item?.skill || !item?.class || !item?.id) return;
-            this.api("/api/do", { action: "gesture", arg: JSON.stringify({ item }) }).catch(() => {});
+            this.act("gesture", JSON.stringify({ item })).catch(() => {});
           });
         }
       }
@@ -781,7 +782,7 @@ class NinaCard extends HTMLElement {
   // stopRadio: her app's own player (the tablet: NinaApp), else her music rules' stop through her panel, as the side page's
   // music card does (2026-11-29, the user: the ■ on her card did nothing on Pascal: NinaApp is only the tablet's)
   stopRadio() { // her music host's stop, on every device; her app's own player only if her panel does not answer
-    return this.api("/api/do", { action: "music", arg: "stop" }).then((r) => { if (r?.error) throw r.error; })
+    return this.act("music", "stop").then((r) => { if (r?.error) throw r.error; })
       .catch(() => { window.NinaApp?.set("radio", false); });
   }
   running(key) { if (key === "stage") return !!this.stg; if (this.guests?.[key]?.kind === "info") return Date.now() - this.guests[key].at < INFO_MS; return key === "music" ? hub.musicOn !== false : key === "timers" ? !!(this.guests?.timers?.end > Date.now()) : false; }
@@ -917,7 +918,7 @@ class NinaCard extends HTMLElement {
     } else {
       body.innerHTML = `<img alt=""><img alt="">`;
       st.album = o.album || "";
-      this.api("/api/do", { action: "album_photos", arg: st.album }).then((r) => { if (r?.error) this.stagePics(null, r.error); }).catch(() => this.stagePics(null, "her panel is not reachable"));
+      this.act("album_photos", st.album).then((r) => { if (r?.error) this.stagePics(null, r.error); }).catch(() => this.stagePics(null, "her panel is not reachable"));
     }
     this.stageMark();
     this.stageShow();
@@ -936,7 +937,7 @@ class NinaCard extends HTMLElement {
     } else {
       if (album) this.root.querySelector(".stage .gsub").textContent = album;
       clearTimeout(st.refresh); // Google's URLs last an hour: the list again before then, the place kept
-      st.refresh = setTimeout(() => this.stg === st && this.api("/api/do", { action: "album_photos", arg: st.album }).catch(() => {}), 50 * 60000);
+      st.refresh = setTimeout(() => this.stg === st && this.act("album_photos", st.album).catch(() => {}), 50 * 60000);
     }
     // shuffled once, as an order of the list's places: a refresh (Google's list again within the hour, or the second
     // answer to one ask: her panel's reply and its album_photos event both come here) keeps the show in its order and at
@@ -998,9 +999,8 @@ class NinaCard extends HTMLElement {
     if (on === !!this.heard) return;
     this.heard = on;
     clearInterval(this.audioBeat); this.audioBeat = null;
-    const tell = () => fetch(`${this.panel}/api/do`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "stage_audio", arg: `${this.sid} ${this.heard ? "on" : "off"}` }) })
-      .then((r) => r.json()).then((r) => { if (r?.error) this.stageAudioFallback(); }).catch(() => this.stageAudioFallback());
+    const tell = () => this.act("stage_audio", `${this.sid} ${this.heard ? "on" : "off"}`, { keepalive: true })
+      .then((r) => { if (r?.error) this.stageAudioFallback(); }).catch(() => this.stageAudioFallback());
     tell();
     if (on) this.audioBeat = setInterval(tell, 30000);
   }
@@ -1051,7 +1051,7 @@ class NinaCard extends HTMLElement {
   stageClose() {
     const what = this.stg?.what;
     this.stageEnd();
-    if (what) this.api("/api/do", { action: "stage_closed", arg: what }).catch(() => {});
+    if (what) this.act("stage_closed", what).catch(() => {});
   }
   stageEnd(quiet) { // closed: the player gone, nothing left running
     const st = this.stg; if (!st) return;
@@ -1243,7 +1243,7 @@ class NinaCard extends HTMLElement {
         const tap = tapOf(m.card, btn.dataset.act, btn.dataset.opt);
         if (!tap) return;
         btn.classList.add("busy"); // until her panel's view says what came of it
-        this.api("/api/do", { action: tap.action, arg: JSON.stringify(tap.arg) })
+        this.act(tap.action, JSON.stringify(tap.arg))
           .then((r) => { if (r?.error) throw new Error(r.error); })
           .catch((err) => { btn.classList.remove("busy"); this.state(String(err?.message || err || "not taken")); });
       });
@@ -1299,11 +1299,9 @@ class NinaCard extends HTMLElement {
     }, 900);
   }
   getCardSize() { return 5; }
-  async api(path, body) {
-    const r = await fetch(this.panel + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-    const t = await r.text(); // an error comes as {error}; a plain-text one is kept as one
-    try { return JSON.parse(t); } catch { return { error: t || r.statusText }; }
-  }
+  // her panel, through the port (nina-port.js: the only transport): by path, and an action of the person's
+  api(path, body) { return port(this.panel).call(path, body); }
+  act(action, arg, opts) { return port(this.panel).act(action, arg, opts); }
   async toggle(p) {
     if (window.NinaApp) { // her app (fsttm-live's Android app): its mic and its speaker, switched by the app
       window.NinaApp.set(p, !window.NinaApp.get(p));
@@ -1316,7 +1314,7 @@ class NinaCard extends HTMLElement {
       return;
     }
     const on = !hub.prefs?.[p];
-    try { await this.api("/api/prefs", { [p]: on }); hub.prefs = Object.assign(hub.prefs || {}, { [p]: on }); hub.emit(); } catch (e) { this.state("her panel is not reachable"); }
+    try { await port(this.panel).prefs({ [p]: on }); hub.prefs = Object.assign(hub.prefs || {}, { [p]: on }); hub.emit(); } catch (e) { this.state("her panel is not reachable"); }
   }
   showPrefs() {
     // (her app's radio: its guest card's tab on the edge, not a button in the bar: the user, 2026-11-28)
@@ -1335,7 +1333,7 @@ class NinaCard extends HTMLElement {
       pop.addEventListener("click", () => { pop.hidden = true; clearTimeout(this.qrTimer); });
       this.root.append(pop);
     }
-    const g = await this.api("/api/guest", { scope: "panel" }).catch(() => ({}));
+    const g = await port(this.panel).guest("panel").catch(() => ({}));
     const box = document.createElement("div");
     box.className = "box";
     const img = document.createElement("img"), t = document.createElement("div"), u = document.createElement("div");

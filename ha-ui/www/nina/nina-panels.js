@@ -18,9 +18,9 @@
 import "./nina-cards.js";
 import * as gc from "./nina-calendar.js";
 import { followAgenda } from "./nina-pages.js";
-const { Base, api, stream } = window.Nina;
+const { Base, port: P, stream } = window.Nina; // P: her panel's protocol (nina-port.js)
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const send = (action, arg) => api("/api/do", { action, arg: JSON.stringify(arg) });
+const send = (action, arg) => P.act(action, JSON.stringify(arg));
 
 // the panels' own: the quick action's row, ticks, Keep's notes as cards, the embed (the head: nina-ui.js panelHead)
 const CSS = `

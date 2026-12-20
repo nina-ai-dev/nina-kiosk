@@ -17,7 +17,7 @@
 //     a "nina-gesture" event (bubbles, composed) {card: "people", kind: "touch", item: {skill: "contacts", class, id,
 //     part}}; her page sends it on (claudia's gesture port, step 1).
 import "./nina-cards.js";
-const { Base, api, stream } = window.Nina;
+const { Base, port: P, stream } = window.Nina; // P: her panel's protocol (nina-port.js)
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const BOOK = { "google-services": "Google", communication: "WhatsApp" }; // a book's mark (else its plugin's name)
 const book = (p) => BOOK[p] || p;
@@ -87,11 +87,11 @@ class NinaPeopleCard extends Base {
   }
   find(words) {
     this.words = words;
-    api("/api/do", { action: "contacts_find", arg: JSON.stringify({ words }) }).catch(() => this.say("her contacts could not be asked"));
+    P.act("contacts_find", JSON.stringify({ words })).catch(() => this.say("her contacts could not be asked"));
   }
   read(id) {
     this.opening = id;
-    api("/api/do", { action: "contacts_read", arg: JSON.stringify({ id }) }).catch(() => this.say("that entry is no longer in its book"));
+    P.act("contacts_read", JSON.stringify({ id })).catch(() => this.say("that entry is no longer in its book"));
   }
   say(text) { this.list(); this.root.querySelector(".list").innerHTML = `<div class="empty">${esc(text)}</div>`; }
   list() { this.root.querySelector(".one").hidden = true; this.root.querySelector(".list").hidden = false; this.root.querySelector(".find").hidden = false; }

@@ -79,7 +79,7 @@ test("the chat draws card events live and from the kept conversation, and keeps 
   assert.match(p, /else if \(e\.ev === "card" && e\.card\) upsert\(msgs, e\.card, t\)/);
   assert.match(p, /const i = this\.msgs\.findIndex\(\(m\) => !\(m\.card && m\.card\.state === "open"\)\)/);
   assert.match(c, /if \(m\.card\) \{ b\.innerHTML = cardHTML\(m\.card, m\.more\); return b; \}/);
-  assert.match(c, /this\.api\("\/api\/do", \{ action: tap\.action, arg: JSON\.stringify\(tap\.arg\) \}\)/);
+  assert.match(c, /this\.act\(tap\.action, JSON\.stringify\(tap\.arg\)\)/); // her panel's /api/do, through the port
 });
 
 test("the shell's overlays are retired with the chat card: a card opened lights the screen and brings her up; CONTROL: a closed one does not", () => {

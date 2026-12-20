@@ -13,7 +13,7 @@ const stageClose = new Function(`return function ${card.slice(from, to).trim()}`
 function rig(what) {
   const c = { stg: what ? { what } : null, sent: [], ended: 0, stageClose };
   c.stageEnd = () => { c.ended++; c.stg = null; };
-  c.api = async (path, body) => { c.sent.push([path, body]); return {}; };
+  c.act = async (action, arg) => { c.sent.push([action, arg]); return {}; }; // her panel's /api/do, through the port
   return c;
 }
 
@@ -21,7 +21,7 @@ test("✕ on the photos: closed, and stage_closed photos sent once", () => {
   const c = rig("photos");
   c.stageClose();
   assert.equal(c.ended, 1);
-  assert.deepEqual(c.sent, [["/api/do", { action: "stage_closed", arg: "photos" }]]);
+  assert.deepEqual(c.sent, [["stage_closed", "photos"]]);
 });
 
 test("the stage's ✕ goes through stageClose; her own close (the stage event) through stageEnd, telling nothing", () => {

@@ -17,28 +17,18 @@
 //
 // Her panel is NINA_PANEL on her own pages (fix/panel-origin: never another Nina's on 8770), else :8770.
 import { Base } from "./nina-ui.js";
-const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
-  const t = new EventTarget();
-  const open = () => {
-    const es = new EventSource(`${panel}/api/events`);
-    for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-    es.onopen = () => t.dispatchEvent(new Event("up"));
-    es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-  };
-  open();
-  return t;
-})());
+import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
+const ninaStream = (panel) => port(panel).stream(); // her panel's one stream a page (nina-port.js)
 
-const PANEL = () => globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`);
-const setNarration = (o) => fetch(`${PANEL()}/api/do`, { method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ action: "narration", arg: JSON.stringify(o) }) }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
+const PANEL = () => panelOf();
+const setNarration = (o) => port(PANEL()).act("narration", o).catch((e) => ({ error: String(e) }));
 // one copy of the narration's last event per page, for both cards
 const narr = window.__ninaNarration || (window.__ninaNarration = {
   subs: new Set(), last: null, started: false,
   start() {
     if (this.started) return;
     this.started = true;
-    fetch(`${PANEL()}/api/state`).then((r) => r.json()).then((s) => { if (s.facts?.narration && !this.last) this.put(s.facts.narration); }).catch(() => {});
+    port(PANEL()).state().then((s) => { if (s.facts?.narration && !this.last) this.put(s.facts.narration); }).catch(() => {});
     ninaStream(PANEL()).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "narration") this.put(e); });
   },
   put(e) { this.last = e; this.subs.forEach((f) => f(e)); },
@@ -108,7 +98,7 @@ class NinaNarrationCard extends Base {
     narr.on((e) => this.take(e)); // the last chains (sticky on her panel), then each one
     if (this.c.commands) { // her home's commands: those her panel kept (recent), then each one
       const put = (e) => { const c = command(e); if (!c) return false; this.cmds.push(c); if (this.cmds.length > 200) this.cmds.splice(0, this.cmds.length - 200); return true; };
-      fetch(`${PANEL()}/api/recent`).then((r) => r.json()).then((d) => { for (const e of (Array.isArray(d) ? d : [])) put(e); this.draw(); }).catch(() => {});
+      port(PANEL()).recent().then((d) => { for (const e of (Array.isArray(d) ? d : [])) put(e); this.draw(); }).catch(() => {});
       ninaStream(PANEL()).addEventListener("ev", (m) => { if (put(JSON.parse(m.data))) this.draw(); });
     }
   }

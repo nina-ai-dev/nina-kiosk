@@ -13,16 +13,8 @@
 
 import { mount } from "./nina-ui.js";
 const SVGNS = "http://www.w3.org/2000/svg";
-const stream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
-  const t = new EventTarget();
-  const open = () => {
-    const es = new EventSource(`${panel}/api/events`);
-    for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-    es.onopen = () => t.dispatchEvent(new Event("up"));
-    es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-  };
-  open(); return t;
-})());
+import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
+const stream = (panel) => port(panel).stream(); // her panel's one stream a page (nina-port.js)
 
 const C = { temp: "#e0524a", feels: "#b862c8", dew: "#6aa84f", zero: "#4aa3df", cloud: "rgba(210,210,215,.38)", low: "rgba(210,210,215,.30)",
   hum: "#a9b24c", pres: "#ececec", rain: "#3d7be0", sum: "#7fb0ff", wind: "#5b8fd9", grid: "rgba(255,255,255,.07)", night: "rgba(0,0,0,.28)",
@@ -114,10 +106,9 @@ class NinaWeatherCard extends HTMLElement {
   </div>
   <div class="src"></div>
 </div>`);
-    // her panel: this page's own origin when it is her panel's (side.html, port 8770), else her panel beside the host
-    // (Home Assistant's dashboards on 8123, as the other cards find it); https: the tailnet's serve
-    this.panel = this.c.panel || globalThis.NINA_PANEL || (location.port === "8770" ? location.origin
-      : location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`);
+    // her panel: this page's own origin when it is her panel's (NINA_PANEL), else her panel beside the host (Home
+    // Assistant's dashboards on 8123, as the other cards find it); https: the tailnet's serve (nina-port.js panelOf)
+    this.panel = panelOf(this.c);
   }
   connectedCallback() {
     if (this.listening) return;
@@ -131,8 +122,7 @@ class NinaWeatherCard extends HTMLElement {
   disconnectedCallback() { clearInterval(this.every); }
   getCardSize() { return 8; }
   ask() {
-    fetch(`${this.panel}/api/do`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "weather_series", arg: "" }) })
-      .then((r) => r.json()).then((r) => { if (r?.error && !this.data) this.msg(r.error); }).catch(() => { if (!this.data) this.msg("her panel is not reachable"); });
+    port(this.panel).act("weather_series", "").then((r) => { if (r?.error && !this.data) this.msg(r.error); }).catch(() => { if (!this.data) this.msg("her panel is not reachable"); });
   }
   msg(t) { const m = this.root.querySelector(".msg"); m.hidden = false; m.textContent = t; }
   take(e) {

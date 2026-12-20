@@ -36,23 +36,14 @@ import { who } from "./nina-who.js";
 import { Base, expand, headButtons, sceneImg } from "./nina-ui.js";
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
-const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
-  const t = new EventTarget();
-  const open = () => {
-    const es = new EventSource(`${panel}/api/events`);
-    for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-    es.onopen = () => t.dispatchEvent(new Event("up"));
-    es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-  };
-  open();
-  return t;
-})());
+import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
+const ninaStream = (panel) => port(panel).stream(); // her panel's one stream a page (nina-port.js)
 const ASSETS = new URL(".", import.meta.url).pathname;
 const SCENES = fetch(`${ASSETS}scenes/scenes.json`).then((r) => r.json()).catch(() => ({ frames: {}, tools: {}, events: {} }));
 
 // one connection to Nina's panel for every domain card on the page
 const bus = window.__ninaDomainBus || (window.__ninaDomainBus = {
-  cards: new Set(), started: false, panel: (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`)),
+  cards: new Set(), started: false, panel: panelOf(),
   start() {
     if (this.started) return;
     this.started = true;
@@ -61,7 +52,7 @@ const bus = window.__ninaDomainBus || (window.__ninaDomainBus = {
       if (e.ev === "tool") this.cards.forEach((c) => c.cue(e));
       if (e.ev === "view") { this.view = e.lines || []; this.cards.forEach((c) => c.showView()); }
     });
-    fetch(`${this.panel}/api/state`).then((r) => r.json()).then((s) => { // the last one, sticky on her panel
+    port(this.panel).state().then((s) => { // the last one, sticky on her panel
       if (!this.view && s.facts?.view) { this.view = s.facts.view.lines || []; this.cards.forEach((c) => c.showView()); }
     }).catch(() => {});
   },
@@ -517,8 +508,7 @@ class NinaDomainCard extends Base {
   }
   // post: her panel's action, its answer ({error} on failure).
   post(action, arg) {
-    return fetch(`${bus.panel}/api/do`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, arg }) })
-      .then((r) => r.json()).catch((e) => ({ error: String(e) }));
+    return port(bus.panel).act(action, arg).catch((e) => ({ error: String(e) }));
   }
   // musicButtons: the radio as in a car (the user, 2026-12-06): ⏮ the station before, ▶/⏸ one button (her music rules'
   // verbs: the usual again, stop), ⏭ another station, ⭐ the one playing kept as a favourite, 🔇 mute, then quieter and
@@ -604,7 +594,7 @@ class NinaDomainCard extends Base {
   disconnectedCallback() { bus.cards.delete(this); }
   getCardSize() { return 2; }
   say(text) {
-    fetch(`${bus.panel}/api/do`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "type", arg: text }) }).catch(() => {});
+    port(bus.panel).act("type", text).catch(() => {});
   }
   // play: the scene's frames in turn (the first, a pause, the next…), held on the last
   play() {

@@ -3,20 +3,11 @@
 // that shows it (views.json: the tool, or its intent, to a view); after a while without another,
 // the dashboard goes back home. Only on Nina's dashboards (nina-panel; formerly nina-side, the right half of
 // Nina's own screen, shell.html): no other page is ever moved (Home Assistant's own, for editing).
+import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
 const EXPAND = import(new URL(`nina-expand.js?v=m${Math.floor(Date.now() / 60000)}`, import.meta.url)); // a card opened large (its own version: fresh each minute, like nina-boot's)
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
-const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
-  const t = new EventTarget();
-  const open = () => {
-    const es = new EventSource(`${panel}/api/events`);
-    for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-    es.onopen = () => t.dispatchEvent(new Event("up"));
-    es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-  };
-  open();
-  return t;
-})());
+const ninaStream = (panel) => port(panel).stream(); // her panel's one stream a page, shared by all of Nina's modules (nina-port.js)
 (async () => {
   // loaded twice on Nina's dashboards (a dashboard resource, and frontend.extra_module_url for every
   // page: Home Assistant's own pages load no dashboard resources): once is enough
@@ -28,7 +19,7 @@ const ninaStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
   const home = conf.home || "home";
   const back = (conf.return_after || 90) * 1000;
   const tools = conf.tools || {};
-  const panel = conf.panel || (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`));
+  const panel = panelOf(conf);
   let timer;
   const go = (view) => {
     const base = bases.find((b) => location.pathname.startsWith(b));

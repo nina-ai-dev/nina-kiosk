@@ -82,6 +82,8 @@
   <script>globalThis.NINA_PANEL = location.origin; // this page is her panel's: its cards talk to it, whatever its port (never another Nina's on 8770)</script>
   <script src="nina-stream.js"></script>
   <script type="module">
+    import { port } from "./nina-port.js"; // how her screens reach her panel: the only transport (NINA_PANEL: this page's origin)
+    const P = port();
     import "./nina-card.js";
     import { follow } from "./nina-who.js";
     // whoever is here, by name (nina-controller, 2026-12-18: her start names who wakes; no fixed "Nina" for who she is):
@@ -92,7 +94,7 @@
     // once (the maintainer, 2026-12-07: a Pi without a key showed her usual screen, the step to give the key out of
     // sight in her settings); "Back to Nina" there comes back here and stays (kept for this tab)
     const seen = () => { try { return sessionStorage.getItem("nina.setup.seen"); } catch { return "1"; } };
-    fetch("/api/state").then((r) => r.json()).then((s) => {
+    P.state().then((s) => {
       if (s.facts?.settings?.setup?.only && !seen()) location.replace("setup.html");
     }).catch(() => {});
     const q = new URLSearchParams(location.search);
@@ -300,7 +302,7 @@
     });
     document.getElementById("toNina").addEventListener("click", () => mode("nina"));
     // the panel's ui action (her voice, a button): {"ev":"ui","mode":"ha"|"nina"}
-    window.__ninaStreams[location.origin].addEventListener("ev", (m) => { // the screen's one stream (nina-stream.js)
+    P.stream().addEventListener("ev", (m) => { // the screen's one stream (nina-stream.js, through nina-port.js)
       const e = JSON.parse(m.data);
       if (e.ev === "ui" && (e.mode === "ha" || e.mode === "nina")) mode(e.mode);
       // dark and lit: the kiosk's own screen only (this machine's browser), never a phone's or another's

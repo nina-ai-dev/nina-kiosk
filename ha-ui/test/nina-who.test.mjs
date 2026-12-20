@@ -1,6 +1,7 @@
 // Whoever is here is named on her screens (nina-controller, 2026-12-18): who listens, speaks, acts or is written to is
 // the persona here by its name as said; the app and the product stay "Nina". With Elio here: none of the listed places
 // says Nina; with Nina: as before. CONTROL: no other such "Nina" literal left in those files.
+import { fakePort } from "./fake-port.mjs"; // her panel, through the port (nina-port.js)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -42,8 +43,8 @@ test("the chat drops a noise heard as Elio's name in quotes while Elio is here",
   const from = SRC.indexOf("export const hub = window.__ninaHub"), to = SRC.indexOf("\n});\n", from) + 5;
   const HUB = SRC.slice(from, to).replace(/^export /, "");
   const es = new EventTarget();
-  const hub = new Function("window", "ninaStream", "fetch", "requestAnimationFrame", "setTimeout", "localStorage", "hushKeeper", "who", "told", "isHerName", HUB + "; return hub;")(
-    {}, () => es, () => new Promise(() => {}), () => {}, () => 1, { setItem() {}, getItem() {} }, () => ({}), WHO.who, () => {}, WHO.isHerName);
+  const hub = new Function("window", "ninaStream", "fetch", "requestAnimationFrame", "setTimeout", "localStorage", "hushKeeper", "who", "told", "isHerName", "port", HUB + "; return hub;")(
+    {}, () => es, () => new Promise(() => {}), () => {}, () => 1, { setItem() {}, getItem() {} }, () => ({}), WHO.who, () => {}, WHO.isHerName, fakePort());
   hub.start("http://p");
   hub.personas = ELIO.personas;
   const ev = (...all) => all.forEach((e) => es.dispatchEvent(new MessageEvent("ev", { data: JSON.stringify(e) })));

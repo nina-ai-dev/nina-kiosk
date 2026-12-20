@@ -56,6 +56,8 @@
   <script>globalThis.NINA_PANEL = location.origin; // this page is her panel's: its cards talk to it, whatever its port (never another Nina's on 8770)</script>
   <script src="nina-stream.js"></script>
   <script type="module">
+    import { port } from "./nina-port.js"; // how her screens reach her panel: the only transport (NINA_PANEL: this page's origin)
+    const P = port();
     import "./nina-shim.js";
     import { herPages, LOGS, pageOf, stageOwn } from "./nina-pages.js";
     const q = new URLSearchParams(location.search);
@@ -63,7 +65,7 @@
     // exist: a tab tapped while these were still loading ran go() before what it reads was declared ("Cannot access
     // 'crumb' before initialization", the phone's baseline, 2026-12-19, T9). No await below the tabs, before go()'s state.
     const [state, conf, scenes] = await Promise.all([
-      fetch("/api/state").then((r) => r.json()).catch(() => ({})),
+      P.state().catch(() => ({})),
       fetch("views.json").then((r) => r.json()).catch(() => ({})),
       fetch("scenes/scenes.json").then((r) => r.json()).catch(() => ({ tools: {} })), // which scene each tool is
     ]);
@@ -204,16 +206,7 @@
       return v;
     };
     window.ninaShown = () => ({ path: cur, hers: crumb != null && crumb === cur && cur !== home, crumb: crumbBtn.hidden ? null : crumb });
-    ((window.__ninaStreams ||= {})[location.origin] ||= (() => { // her panel's one stream on this page (shared with the cards)
-      const t = new EventTarget();
-      const open = () => {
-        const es = new EventSource("/api/events");
-        for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-        es.onopen = () => t.dispatchEvent(new Event("up"));
-        es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-      };
-      open(); return t;
-    })());
+    P.stream(); // her panel's one stream on this page (shared with the cards: nina-port.js)
     // her plugins in or out (an install, an uninstall, her restart that loads them): this page again with theirs, on the page
     // it was on (the user, 2026-12-03: a plugin's cards appear at once or after her restart, never only after a reload)
     const builtWith = Array.isArray(told) ? told.map((p) => p.name).sort().join(",") : null;
@@ -222,8 +215,8 @@
       if (ps.map((p) => p.name).sort().join(",") === builtWith) return;
       const u = new URL(location.href); u.searchParams.set("page", cur); location.replace(u.href);
     };
-    const stream = window.__ninaStreams[location.origin];
-    stream.addEventListener("up", () => fetch("/api/state").then((r) => r.json()).then((st) => plugged(st.facts?.settings?.plugins)).catch(() => {}));
+    const stream = P.stream();
+    stream.addEventListener("up", () => P.state().then((st) => plugged(st.facts?.settings?.plugins)).catch(() => {}));
     stream.addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
       if (e.ev === "settings") plugged(e.plugins);

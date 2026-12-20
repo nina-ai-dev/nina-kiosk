@@ -17,11 +17,13 @@ import * as ui from "./nina-ui.js";
 import { who, follow } from "./nina-who.js"; // whoever is here, by name (not "Nina" when Elio is)
 const { mount } = ui;
 const ASSETS = new URL(".", import.meta.url).pathname;
-const PANEL = (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`));
+import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
+const PANEL = panelOf();
 // every answer read as text, then JSON; an error comes as {error} (a plain-text one was "Unexpected token…
 // is not valid JSON" on the bubble card, 2026-11-26)
-const api = (path, body) => fetch(PANEL + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
-  .then(async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch { return { error: t || r.statusText }; } });
+// her panel, through the port (nina-port.js: the only transport): P.act (an action of the person's), P.state, …;
+// api, by path: window.Nina.api, for plugins' cards
+const P = port(PANEL), api = P.call;
 
 // her card scheme: nina-ui.js (her page's sheet, adopted by every card; its catalog of elements)
 
@@ -53,7 +55,7 @@ class NinaSettingsCard extends NinaBase {
     const show = () => { q(".v0").textContent = (+q(".w0").value).toFixed(2); q(".v1").textContent = (+q(".w1").value).toFixed(2);
       q(".v2").textContent = (+q(".w2").value).toFixed(2); q(".vms").textContent = q(".ms").value + "m"; q(".vadv").textContent = (+q(".adv").value).toFixed(2); };
     this.root.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", show));
-    const load = () => api("/api/state").then((s) => {
+    const load = () => P.state().then((s) => {
       const st = s.facts?.settings || {};
       const ps = q(".persona");
       ps.querySelectorAll("option:not([value=auto])").forEach((o) => o.remove());
@@ -82,7 +84,7 @@ class NinaSettingsCard extends NinaBase {
     const DAYNAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     let spans = [];
     const saveSpans = async () => {
-      try { const r = await api("/api/do", { action: "dnd_spans", arg: JSON.stringify(spans) }); if (r?.error) throw r.error; q(".dndmsg").textContent = "saved"; setTimeout(() => (q(".dndmsg").textContent = ""), 2000); }
+      try { const r = await P.act("dnd_spans", JSON.stringify(spans)); if (r?.error) throw r.error; q(".dndmsg").textContent = "saved"; setTimeout(() => (q(".dndmsg").textContent = ""), 2000); }
       catch (e) { q(".dndmsg").textContent = "not saved: " + e; }
     };
     const drawSpans = () => {
@@ -118,39 +120,39 @@ class NinaSettingsCard extends NinaBase {
       if (!q(".dndspans").contains(document.activeElement)) { spans = (d.spans || []).map((x) => Object.assign({}, x)); drawSpans(); }
     };
     q(".dndw").addEventListener("change", async () => {
-      try { const r = await api("/api/do", { action: "dnd", arg: q(".dndw").checked ? "on" : "off" }); if (r?.error) throw r.error; }
+      try { const r = await P.act("dnd", q(".dndw").checked ? "on" : "off"); if (r?.error) throw r.error; }
       catch (e) { q(".dndmsg").textContent = "not saved: " + e; }
     });
     q(".dndadd").addEventListener("click", () => { spans.push({ from: "22:00", to: "07:00" }); drawSpans(); saveSpans(); });
     stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings") { takeDND(e.dnd); q(".greetw").checked = !!e.greet; } });
     // her greeting: her own setting, off until turned on (nina-live core/greet.go: her mood decides how far she goes)
     q(".greetw").addEventListener("change", async () => {
-      try { const r = await api("/api/do", { action: "greet", arg: q(".greetw").checked ? "on" : "off" }); if (r?.error) throw r.error; q(".greetmsg").textContent = ""; }
+      try { const r = await P.act("greet", q(".greetw").checked ? "on" : "off"); if (r?.error) throw r.error; q(".greetmsg").textContent = ""; }
       catch (e) { q(".greetmsg").textContent = "not saved: " + e; }
     });
     q(".wakew").addEventListener("change", async () => {
-      try { const r = await api("/api/prefs", { wake_word: q(".wakew").checked }); if (r?.error) throw r.error; q(".msg").textContent = "the wake word: at her next start"; }
+      try { const r = await P.prefs({ wake_word: q(".wakew").checked }); if (r?.error) throw r.error; q(".msg").textContent = "the wake word: at her next start"; }
       catch (e) { q(".msg").textContent = "not saved: " + e; }
       load();
     });
     q(".noisew").addEventListener("change", async () => {
-      try { const r = await api("/api/prefs", { noise_filter: q(".noisew").checked }); if (r?.error) throw r.error; q(".msg").textContent = "the noise filter: " + (q(".noisew").checked ? "on" : "off"); }
+      try { const r = await P.prefs({ noise_filter: q(".noisew").checked }); if (r?.error) throw r.error; q(".msg").textContent = "the noise filter: " + (q(".noisew").checked ? "on" : "off"); }
       catch (e) { q(".msg").textContent = "not saved: " + e; }
       load();
     });
-    q(".wakerst").addEventListener("click", async () => { q(".msg").textContent = "restarting her…"; await api("/api/do", { action: "plugin_restart", arg: "" }).catch(() => {}); });
+    q(".wakerst").addEventListener("click", async () => { q(".msg").textContent = "restarting her…"; await P.act("plugin_restart", "").catch(() => {}); });
     q(".save").addEventListener("click", async () => {
       try {
         // her look: "look" (not "persona", which is who is here: that action took this one and refused it). Her voice
         // is each persona's own, on "Who is here today": this card's Save set it back to the one it had loaded
         // (the maintainer, 2026-12-06: Elio here, speaking with Nina's voice)
-        const r = await api("/api/do", { action: "look", arg: q(".persona").value }); if (r?.error) throw r.error;
-        await api("/api/do", { action: "temperament", arg: JSON.stringify({ weights: [+q(".w0").value, +q(".w1").value, +q(".w2").value], min_stay: q(".ms").value + "m", advantage: +q(".adv").value }) });
+        const r = await P.act("look", q(".persona").value); if (r?.error) throw r.error;
+        await P.act("temperament", JSON.stringify({ weights: [+q(".w0").value, +q(".w1").value, +q(".w2").value], min_stay: q(".ms").value + "m", advantage: +q(".adv").value }));
         q(".msg").textContent = "saved"; setTimeout(() => (q(".msg").textContent = ""), 3000);
       } catch (e) { q(".msg").textContent = "not saved: " + e; }
     });
     q(".reset").addEventListener("click", async () => {
-      try { const r = await api("/api/do", { action: "temperament", arg: "{}" }); if (r?.error) throw r.error; q(".msg").textContent = "back to her own tuning"; setTimeout(() => (q(".msg").textContent = ""), 3000); }
+      try { const r = await P.act("temperament", "{}"); if (r?.error) throw r.error; q(".msg").textContent = "back to her own tuning"; setTimeout(() => (q(".msg").textContent = ""), 3000); }
       catch (e) { q(".msg").textContent = "not reset: " + e; }
       setTimeout(load, 500);
     });
@@ -227,11 +229,11 @@ class NinaBubbleCard extends NinaBase {
     svg.addEventListener("pointerup", async (e) => {
       if (!drag) return; drag = false;
       const b = this.clamp(point(e));
-      try { const r = await api("/api/prefs", { bubble: Math.round(b * 100) / 100 }); if (r.error) throw r.error; await api("/api/do", { action: "sample" }).catch(() => {}); }
+      try { const r = await P.prefs({ bubble: Math.round(b * 100) / 100 }); if (r.error) throw r.error; await P.act("sample").catch(() => {}); }
       catch (err) { say(String(err)); }
       this.load();
     });
-    const act = (a, arg) => api("/api/do", { action: a, arg: arg || "" }).then((r) => { if (r?.error) say(r.error); setTimeout(() => this.load(), 300); return r; }).catch((e) => { say(String(e)); return { error: e }; });
+    const act = (a, arg) => P.act(a, arg || "").then((r) => { if (r?.error) say(r.error); setTimeout(() => this.load(), 300); return r; }).catch((e) => { say(String(e)); return { error: e }; });
     q(".minus").addEventListener("click", () => act("quieter"));
     q(".plus").addEventListener("click", () => act("louder"));
     q(".hear").addEventListener("click", () => act("sample"));
@@ -248,7 +250,7 @@ class NinaBubbleCard extends NinaBase {
   max() { return Math.pow(2, (MAX_GAIN - this.off()) / this.slope()); }
   clamp(b) { return Math.max(0.5, Math.min(this.max(), b)); }
   load() {
-    return api("/api/state").then((s) => { this.p = s.prefs || {}; this.draw(this.p.bubble || 1); this.who(); })
+    return P.state().then((s) => { this.p = s.prefs || {}; this.draw(this.p.bubble || 1); this.who(); })
       .catch(() => (this.root.querySelector(".r").textContent = "her panel is not reachable"));
   }
   draw(b) {
@@ -267,7 +269,7 @@ class NinaBubbleCard extends NinaBase {
   }
   // the person, from the radar (her panel's presence events), on her axis
   who() {
-    api("/api/recent").then((r) => {
+    P.recent().then((r) => {
       const ev = (r || []).filter((e) => e.ev === "presence").pop();
       const d = ev?.distance;
       const c = this.root.querySelector(".who");
@@ -330,7 +332,7 @@ class NinaPhotosCard extends HTMLElement {
     const go = () => {
       const album = name.value.trim() || this.c.album;
       form(false); say("opening the picker…");
-      api("/api/do", { action: "pick_photos", arg: album }).then((r) => { if (r?.error) say("no picker: " + r.error); }).catch(() => say("her panel is not reachable"));
+      P.act("pick_photos", album).then((r) => { if (r?.error) say("no picker: " + r.error); }).catch(() => say("her panel is not reachable"));
     };
     this.openAdd = () => { name.value = this.c.album; form(true); name.focus(); name.select(); }; // also its large view's button
     q(".open").addEventListener("click", this.openAdd);
@@ -338,7 +340,7 @@ class NinaPhotosCard extends HTMLElement {
     q(".go").addEventListener("click", go);
     q(".no").addEventListener("click", () => form(false));
     name.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); else if (e.key === "Escape") form(false); });
-    q(".qx").addEventListener("click", () => { q(".qr").hidden = true; api("/api/do", { action: "pick_photos_cancel", arg: "" }).catch(() => {}); });
+    q(".qx").addEventListener("click", () => { q(".qr").hidden = true; P.act("pick_photos_cancel", "").catch(() => {}); });
     stageStream(PANEL).addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
       if (e.ev !== "photos_pick") return;
@@ -370,7 +372,7 @@ class NinaPhotosCard extends HTMLElement {
         const s = stageStream(PANEL), t = setTimeout(() => { s.removeEventListener("ev", on); res(null); }, 30000);
         function on(m) { const e = JSON.parse(m.data); if (e.ev === "album_photos") { clearTimeout(t); s.removeEventListener("ev", on); res(e); } }
         s.addEventListener("ev", on);
-        api("/api/do", { action: "album_photos", arg: this.c.album }).then((r) => { if (r?.error) { clearTimeout(t); s.removeEventListener("ev", on); res({ error: r.error }); } });
+        P.act("album_photos", this.c.album).then((r) => { if (r?.error) { clearTimeout(t); s.removeEventListener("ev", on); res({ error: r.error }); } });
       });
       if (got?.photos?.length) { this.items = got.photos; this.root.querySelector(".sub").textContent = got.album || this.c.album; this.refresh(); }
       else { this.c.scenes = true; this.loading = false; this.tries = 0; return this.load(); }
@@ -403,7 +405,7 @@ class NinaPhotosCard extends HTMLElement {
       const s = stageStream(PANEL);
       const on = (m) => { const e = JSON.parse(m.data); if (e.ev === "album_photos" && e.photos?.length) { s.removeEventListener("ev", on); this.items = e.photos; this.refresh(); } };
       s.addEventListener("ev", on);
-      api("/api/do", { action: "album_photos", arg: this.c.album }).catch(() => {});
+      P.act("album_photos", this.c.album).catch(() => {});
     }, 50 * 60000);
   }
   // The slideshow's machine (the user, 2026-11-27): "show" (a photo every interval) or "browse" (held).
@@ -534,17 +536,7 @@ class NinaVideoCard extends HTMLElement {
 function sideOfFaceStage() {
   try { return window.parent !== window && !!window.parent.__ninaShell?.faceStage; } catch { return false; }
 }
-const stageStream = (panel) => ((window.__ninaStreams ||= {})[panel] ||= (() => {
-  const t = new EventTarget();
-  const open = () => {
-    const es = new EventSource(`${panel}/api/events`);
-    for (const k of ["ev", "status"]) es.addEventListener(k, (m) => t.dispatchEvent(new MessageEvent(k, { data: m.data })));
-    es.onopen = () => t.dispatchEvent(new Event("up"));
-    es.onerror = () => { es.close(); t.dispatchEvent(new Event("down")); setTimeout(open, 5000); };
-  };
-  open();
-  return t;
-})());
+const stageStream = (panel) => port(panel).stream(); // her panel's one stream a page (nina-port.js)
 
 const Stage = window.__ninaStage ||= {
   conf: null, el: null, what: null, big: true, vol: 60,
@@ -704,9 +696,8 @@ const Stage = window.__ninaStage ||= {
     this.heard = on;
     clearInterval(this.beat);
     this.beat = null;
-    const tell = () => fetch(`${this.panel}/api/do`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "stage_audio", arg: `${this.sid} ${this.heard ? "on" : "off"}` }) })
-      .then((r) => r.json()).then((r) => { if (r?.error) this.fallback(); }).catch(() => this.fallback());
+    const tell = () => port(this.panel).act("stage_audio", `${this.sid} ${this.heard ? "on" : "off"}`, { keepalive: true })
+      .then((r) => { if (r?.error) this.fallback(); }).catch(() => this.fallback());
     tell();
     if (on) this.beat = setInterval(tell, 30000);
   },
@@ -796,7 +787,7 @@ class NinaStageCard extends HTMLElement {
   setConfig(c) {
     this.c = c || {};
     Stage.conf = this.c;
-    Stage.listen(this.c.panel || (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`)));
+    Stage.listen(panelOf(this.c));
     if (this.root) return;
     this.root = mount(this, `<style>
       ha-card { padding: 6px 10px; display: flex; gap: 8px; align-items: center; }
@@ -829,7 +820,7 @@ class NinaMediaCard extends HTMLElement {
     Stage.cards[w] = this;
     Stage.confs[w] = this.c[w];
     if (this.c.pause) Stage.confs[w + ":pause"] = this.c.pause;
-    Stage.listen(this.c.panel || (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`)));
+    Stage.listen(panelOf(this.c));
     if (this.root) return;
     this.root = mount(this, `<style>
       ha-card { height: var(--h); padding: 12px 14px; cursor: pointer; transition: opacity .3s ease; }
@@ -888,7 +879,7 @@ class NinaChatCard extends HTMLElement {
     // chat "": the first group of her settings; all: every chat she shows (her Communication page); copy: each message
     // selectable and with a Copy (the user, 2026-11-29: send yourself a token, copy it on the tablet)
     this.c = Object.assign({ chat: "", title: "", icon: "mdi:whatsapp", lines: 4, scene: "agenda", height: "", all: false, copy: false }, c || {});
-    this.panel = this.c.panel || (globalThis.NINA_PANEL || (location.protocol === "https:" ? `https://${location.hostname}` : `http://${location.hostname}:8770`));
+    this.panel = panelOf(this.c);
     if (this.root) return;
     this.root = mount(this, `<style>
       ha-card { cursor: pointer; padding: 12px 14px; }
@@ -926,7 +917,7 @@ class NinaChatCard extends HTMLElement {
     sw.addEventListener("click", (e) => e.stopPropagation());
     sw.querySelector("input").addEventListener("change", (e) => {
       const on = e.target.checked; this.answering(on);
-      api("/api/do", { action: "chat_set", arg: JSON.stringify({ channel: this.channel || "whatsapp", answering: on }) }).catch(() => this.answering(!on));
+      P.act("chat_set", JSON.stringify({ channel: this.channel || "whatsapp", answering: on })).catch(() => this.answering(!on));
     });
   }
   // answering: her switch as her channel layer says (undefined: a channel without one, the old process: hidden)
@@ -941,7 +932,7 @@ class NinaChatCard extends HTMLElement {
   connectedCallback() {
     if (this.listening) return;
     this.listening = true;
-    fetch(`${this.panel}/api/state`).then((r) => r.json()).then((s) => { this.take(s.facts?.whatsapp); const w = s.facts?.settings?.whatsapp; if (w) this.status(w.state || (w.connected ? "connected" : "")); }).catch(() => this.say("her panel is not reachable"));
+    port(this.panel).state().then((s) => { this.take(s.facts?.whatsapp); const w = s.facts?.settings?.whatsapp; if (w) this.status(w.state || (w.connected ? "connected" : "")); }).catch(() => this.say("her panel is not reachable"));
     stageStream(this.panel).addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
       if (e.ev === "whatsapp") this.take(e);
@@ -1067,7 +1058,7 @@ class NinaActivityCard extends NinaBase {
         if (name) return this.scene(name, sc.frames[name]);
       }
     };
-    const load = () => api("/api/recent").then((items) => { render(items); sceneOf(items); }).catch(() => (this.root.querySelector(".list").innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
+    const load = () => P.recent().then((items) => { render(items); sceneOf(items); }).catch(() => (this.root.querySelector(".list").innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
     load();
     this.timer = setInterval(load, 15000);
   }
@@ -1081,7 +1072,7 @@ class NinaSurprisesCard extends NinaBase {
     const el = this.frame("surprise", 1, "mdi:flag", "Surprises", "where her rules did not expect what happened");
     el.innerHTML = `<div class="list"></div><div class="row tell"><button class="ask">Tell me about them</button><span class="note">She says it aloud.</span></div>`;
     if (this.c.list_height) this.root.querySelector("ha-card").style.setProperty("--list-height", this.c.list_height);
-    this.root.querySelector(".ask").addEventListener("click", () => api("/api/do", { action: "type", arg: "What surprised you?" }).catch(() => {}));
+    this.root.querySelector(".ask").addEventListener("click", () => P.act("type", "What surprised you?").catch(() => {}));
     // her Surprises page as her panel makes it (nina-live explain/page.go; the user, 2026-12-19): one sentence each,
     // the same moment once with a count, only her world's, a week at most; a tap on one closes it (surprises_seen).
     const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
@@ -1094,10 +1085,10 @@ class NinaSurprisesCard extends NinaBase {
       }).join("") || `<div class="empty">Nothing has surprised her this week.</div>`;
       this.root.querySelector(".row.tell").style.display = entries.length ? "" : "none"; // nothing to tell (revisor, 2026-12-19)
       list.querySelectorAll(".item").forEach((el) => el.addEventListener("click", () =>
-        api("/api/do", { action: "surprises_seen", arg: JSON.stringify({ ids: entries[+el.dataset.i].ids }) }).catch(() => {})));
+        P.act("surprises_seen", JSON.stringify({ ids: entries[+el.dataset.i].ids })).catch(() => {})));
     };
     stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "surprises_page") render(e.entries || []); });
-    const load = () => api("/api/do", { action: "surprises_read", arg: "" }).catch(() => (list.innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
+    const load = () => P.act("surprises_read", "").catch(() => (list.innerHTML = `<div class="empty">Her panel is not reachable.</div>`));
     load();
     this.timer = setInterval(load, 30000);
   }
@@ -1151,7 +1142,7 @@ class NinaWhatsAppCard extends NinaBase {
     q(".refresh").addEventListener("click", () => this.act("whatsapp_refresh", "reading…", ".gmsg"));
     q(".filter").addEventListener("input", () => this.list());
     q(".save").addEventListener("click", async () => {
-      const r = await api("/api/do", { action: "whatsapp_show", arg: this.ticked().join(", ") });
+      const r = await P.act("whatsapp_show", this.ticked().join(", "));
       q(".gmsg").textContent = r.error ? "not saved: " + r.error : "saved";
       setTimeout(() => (q(".gmsg").textContent = ""), 3000);
     });
@@ -1159,7 +1150,7 @@ class NinaWhatsAppCard extends NinaBase {
   connectedCallback() {
     if (this.listening) return;
     this.listening = true;
-    api("/api/state").then((s) => this.take(s.facts?.settings)).catch(() => (this.root.querySelector(".st").textContent = "her panel is not reachable"));
+    P.state().then((s) => this.take(s.facts?.settings)).catch(() => (this.root.querySelector(".st").textContent = "her panel is not reachable"));
     stageStream(PANEL).addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
       if (e.ev === "settings") this.take(e);
@@ -1169,7 +1160,7 @@ class NinaWhatsAppCard extends NinaBase {
   async act(action, wait, where = ".msg") {
     const q = (x) => this.root.querySelector(x);
     q(where).textContent = wait;
-    const r = await api("/api/do", { action });
+    const r = await P.act(action);
     q(where).textContent = r.error ? r.error : "";
   }
   take(st) {
@@ -1337,7 +1328,7 @@ class NinaSetupCard extends NinaBase {
         if (!this.restarting || !this.wentDown) return;
         this.restarting = false;
         q(".msg").textContent = "she is back: her new keys are in use";
-        api("/api/state").then((s) => {
+        P.state().then((s) => {
           const v = s.facts?.settings?.setup;
           if (/\/setup\.html$/.test(location.pathname)) { location.href = v?.active ? location.href : "shell.html"; return; }
           this.take(v);
@@ -1349,7 +1340,7 @@ class NinaSetupCard extends NinaBase {
   connectedCallback() {
     if (this.listening) return;
     this.listening = true;
-    api("/api/state").then((s) => this.take(s.facts?.settings?.setup)).catch(() => (this.root.querySelector(".msg").textContent = "her panel is not reachable"));
+    P.state().then((s) => this.take(s.facts?.settings?.setup)).catch(() => (this.root.querySelector(".msg").textContent = "her panel is not reachable"));
     stageStream(PANEL).addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
       if (e.ev === "settings") this.take(e.setup);
@@ -1396,7 +1387,7 @@ class NinaSetupCard extends NinaBase {
   async act(action, arg, wait) {
     const m = this.root.querySelector(".msg");
     if (wait) m.textContent = wait;
-    const r = await api("/api/do", { action, arg: arg || "" }).catch((e) => ({ error: String(e) }));
+    const r = await P.act(action, arg || "").catch((e) => ({ error: String(e) }));
     m.textContent = r?.error ? r.error : "";
     if (r?.error) m.scrollIntoView?.({ block: "nearest" }); // below the list: out of sight, a refused Sign in looked like nothing (the Fire 7, 2026-12-12)
     return r;
@@ -1627,13 +1618,13 @@ class NinaModelsCard extends NinaBase {
     q(".save").addEventListener("click", () => this.save());
     q(".refresh").addEventListener("click", async () => {
       const msg = q(".msg"); msg.textContent = "reading your key's models…";
-      const r = await api("/api/do", { action: "task_models_refresh", arg: "" }).catch((e) => ({ error: String(e) }));
+      const r = await P.act("task_models_refresh", "").catch((e) => ({ error: String(e) }));
       msg.textContent = r?.error ? "not read: " + r.error : "models read: turn on the ones to try";
       this.dirty = false; setTimeout(() => (msg.textContent = ""), 5000);
     });
     this.root.querySelectorAll("input[name=t]").forEach((i) => i.addEventListener("change", async () => {
       const msg = q(".msg");
-      const r = await api("/api/do", { action: "task_thinking", arg: i.value }).catch((e) => ({ error: String(e) }));
+      const r = await P.act("task_thinking", i.value).catch((e) => ({ error: String(e) }));
       msg.textContent = r?.error ? "not saved: " + r.error : "thinking: " + i.value;
       setTimeout(() => (msg.textContent = ""), 3000);
     }));
@@ -1641,7 +1632,7 @@ class NinaModelsCard extends NinaBase {
   connectedCallback() {
     if (this.listening) return;
     this.listening = true;
-    api("/api/state").then((s) => this.take(s.facts?.settings)).catch(() => (this.root.querySelector(".ml").textContent = "her panel is not reachable"));
+    P.state().then((s) => this.take(s.facts?.settings)).catch(() => (this.root.querySelector(".ml").textContent = "her panel is not reachable"));
     stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings") this.take(e); });
   }
   async save() {
@@ -1654,7 +1645,7 @@ class NinaModelsCard extends NinaBase {
       ids = this.rows.filter((r) => r.on).map((r) => r.id);
       if (!ids.length) { msg.textContent = "at least one model on"; return; }
     }
-    const r = await api("/api/do", { action: "task_models", arg: ids.join(", ") });
+    const r = await P.act("task_models", ids.join(", "));
     msg.textContent = r.error ? "not saved: " + r.error : "saved";
     this.dirty = false;
     setTimeout(() => (msg.textContent = ""), 3000);
@@ -1728,13 +1719,13 @@ class NinaPersonaCard extends NinaBase {
       <div class="row attire-row" hidden><label>Attire</label><select class="attire"></select></div>
       <div class="note pmsg"></div>`;
     const q = (s) => this.root.querySelector(s);
-    const act = (action, arg, said) => { q(".pmsg").textContent = "…"; api("/api/do", { action, arg })
+    const act = (action, arg, said) => { q(".pmsg").textContent = "…"; P.act(action, arg)
       .then((r) => { q(".pmsg").textContent = r?.error ? String(r.error) : said; }).catch((e) => { q(".pmsg").textContent = String(e); }); };
     q(".who").addEventListener("change", () => { const p = this.byName(q(".who").value); act("persona", q(".who").value, p ? `${p.said} is here now` : ""); });
     q(".pvoice").addEventListener("change", () => act("persona_voice", `${q(".who").value} ${q(".pvoice").value}`, "her voice kept"));
     q(".hold").addEventListener("change", () => act("persona_hold", `${q(".who").value} ${q(".hold").value}`, q(".hold").value ? "her mood held, kept" : "she follows her days"));
     q(".attire").addEventListener("change", () => act("persona_attire", `${q(".who").value} ${q(".attire").value}`, "the attire kept"));
-    api("/api/state").then((s) => this.take(s.facts?.personas)).catch(() => {});
+    P.state().then((s) => this.take(s.facts?.personas)).catch(() => {});
   }
   connectedCallback() {
     if (this.listening) return;
@@ -1792,15 +1783,15 @@ class NinaBackupsCard extends NinaBase {
     const q = (x) => this.root.querySelector(x);
     q(".now").addEventListener("click", async () => {
       q(".msg").textContent = "copying…";
-      const r = await api("/api/do", { action: "backup_now", arg: "" });
+      const r = await P.act("backup_now", "");
       q(".msg").textContent = r.error ? "not copied: " + r.error : "copied";
     });
-    q(".rst").addEventListener("click", async () => { q(".msg").textContent = "restarting her…"; await api("/api/do", { action: "plugin_restart", arg: "" }).catch(() => {}); });
+    q(".rst").addEventListener("click", async () => { q(".msg").textContent = "restarting her…"; await P.act("plugin_restart", "").catch(() => {}); });
   }
   connectedCallback() {
     if (this.listening) return;
     this.listening = true;
-    api("/api/state").then((s) => this.take(s.facts?.settings)).catch(() => (this.root.querySelector(".bl").textContent = "her panel is not reachable"));
+    P.state().then((s) => this.take(s.facts?.settings)).catch(() => (this.root.querySelector(".bl").textContent = "her panel is not reachable"));
     stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings") this.take(e); });
   }
   take(st) {
@@ -1816,7 +1807,7 @@ class NinaBackupsCard extends NinaBase {
       const p = document.createElement("span"); p.className = "p"; p.textContent = kb(b.size);
       const r = document.createElement("button"); r.className = "ghost"; r.textContent = "Restore";
       r.addEventListener("click", async () => {
-        const res = await api("/api/do", { action: "backup_restore", arg: b.name });
+        const res = await P.act("backup_restore", b.name);
         q(".msg").textContent = res.error ? "not asked: " + res.error : "restored at her next start: " + n.textContent;
         if (!res.error) q(".rst").style.display = "";
       });
@@ -1959,13 +1950,13 @@ class NinaPluginsCard extends NinaBase {
     // start again by hand
     // the plugins she uses already (her deployment's, or installed: the settings event's plugins) show as in use
     const inUse = (st) => { this.used = new Set((st?.plugins || []).map((p) => p.name)); };
-    api("/api/state").then((s) => { inUse(s.facts?.settings); this.take(s.facts?.settings?.market); }).catch(() => (q(".msg").textContent = "her panel is not reachable"));
+    P.state().then((s) => { inUse(s.facts?.settings); this.take(s.facts?.settings?.market); }).catch(() => (q(".msg").textContent = "her panel is not reachable"));
     stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings" && e.market) { inUse(e); this.take(e.market); } });
   }
   async act(action, arg, wait) {
     const m = this.root.querySelector(".msg");
     if (wait) m.textContent = wait;
-    const r = await api("/api/do", { action, arg: arg || "" }).catch((e) => ({ error: String(e) }));
+    const r = await P.act(action, arg || "").catch((e) => ({ error: String(e) }));
     if (r?.error) m.textContent = r.error;
     else this.said(this.v?.last, true);
     return r;
@@ -2118,13 +2109,13 @@ class NinaPluginSettingsCard extends NinaBase {
       .set .help { font-size: .8em; color: rgba(255,255,255,.6); margin-top: 2px; } .row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }`;
     const el = this.frame("explain", 2, "mdi:tune-variant", pluginTitle(this.c.plugin), "its settings, kept on this machine");
     el.innerHTML = `<div class="set"><div class="empty">…</div></div><div class="row"></div><div class="note msg"></div>`;
-    api("/api/state").then((s) => this.take(s.facts?.settings?.market)).catch(() => (this.root.querySelector(".msg").textContent = "her panel is not reachable"));
+    P.state().then((s) => this.take(s.facts?.settings?.market)).catch(() => (this.root.querySelector(".msg").textContent = "her panel is not reachable"));
     stageStream(PANEL).addEventListener("ev", (m) => { const e = JSON.parse(m.data); if (e.ev === "settings" && e.market) this.take(e.market); });
   }
   async act(action, arg, wait) {
     const m = this.root.querySelector(".msg");
     if (wait) m.textContent = wait;
-    const r = await api("/api/do", { action, arg: arg || "" }).catch((e) => ({ error: String(e) }));
+    const r = await P.act(action, arg || "").catch((e) => ({ error: String(e) }));
     m.textContent = r?.error ? r.error : (this.v?.last || "");
     return r;
   }
@@ -2186,4 +2177,4 @@ window.customCards.push(
 // card and its card on her screen): her card frame and look, her panel's API and her screens' one stream. A module
 // waits for it: await customElements.whenDefined("nina-chat-card") (any of her cards defined above; older modules wait
 // for the retired "nina-whatsapp-card", still defined for them); then extends window.Nina.Base.
-window.Nina = { Base: NinaBase, api, stream: () => stageStream(PANEL), panel: PANEL, ui }; // ui: her sheet and its catalog (nina-ui.js)
+window.Nina = { Base: NinaBase, api, port: P, stream: () => stageStream(PANEL), panel: PANEL, ui }; // port: her panel's protocol (nina-port.js) // ui: her sheet and its catalog (nina-ui.js)

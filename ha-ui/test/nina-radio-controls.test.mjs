@@ -26,9 +26,9 @@ test("her face card's radio is her Radio card, and its stop is direct", () => {
   const i = card.indexOf("  stopRadio() {");
   assert.ok(i >= 0);
   const stopRadio = card.slice(i, i + 300);
-  assert.match(stopRadio, /action: "music", arg: "stop"/);
+  assert.match(stopRadio, /this\.act\("music", "stop"\)/);
   assert.match(stopRadio, /NinaApp\?\.set\("radio", false\)/);
-  assert.doesNotMatch(stopRadio, /action: "type"/);
+  assert.doesNotMatch(stopRadio, /action: "type"|act\("type"/);
   assert.match(card, /button\.radiost"\)\.addEventListener\("click", \(\) => \{ this\.stopRadio\(\)/);
 });
 
@@ -38,8 +38,7 @@ test("the music domain card's buttons are her panel's music action", () => {
   assert.match(mb, /this\.post\("music", verb\)/);
   assert.doesNotMatch(mb, /action: "type"|post\("type"/);
   const post = dc.slice(dc.indexOf("  post(action, arg) {"), dc.indexOf("  musicButtons() {"));
-  assert.match(post, /\/api\/do/);
-  assert.match(post, /JSON\.stringify\(\{ action, arg \}\)/);
+  assert.match(post, /port\(bus\.panel\)\.act\(action, arg\)/); // her panel's /api/do, through the port (nina-port.js)
 });
 
 // The radio as in a car (the user, 2026-12-06): ⏮ ▶/⏸ ⏭ ⭐ 🔇, the play and pause one button; the ⭐ on the radio and on
@@ -66,5 +65,5 @@ test("CONTROL: the check sees a typed line where one is (the surprises' question
   const cards = src("nina-cards.js");
   const ask = handlers(cards, `querySelector(".ask")`);
   assert.ok(ask.length >= 1);
-  assert.match(ask[0], /action: "type"/);
+  assert.match(ask[0], /action: "type"|act\("type"/);
 });
