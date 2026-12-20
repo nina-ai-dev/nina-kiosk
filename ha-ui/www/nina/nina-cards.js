@@ -1884,22 +1884,21 @@ function pluginTally(plugins, installed, used) {
 // it working?", in her host's words when it brings no check (G1, nina-live plugintest.go; the Play testers)
 const testHere = (p, v, used) => !!(p && (p.installed || used)) && !(v?.settings || []).some((c) => c.name === p.name && c.test);
 // plugSwitch: a plugin's on/off as her switch, beside its name (the user, 2026-12-20: "now Google say off, but probably
-// it's just trigger to make it off": a button labelled Off read as the plugin's state). It shows the state, on or off,
-// and a tap turns it to the other; it waits, greyed, until her panel answers (the settings event draws the card again).
+// it's just trigger to make it off": a button labelled Off read as the plugin's state). A checkbox, checked while the
+// plugin is on (the user: "use <input type="checkbox" checked="">"; nina-ui.js draws every checkbox as her switch); a
+// change asks her panel to turn it the other way, and it waits, greyed, until her panel answers (the settings event
+// draws the card again).
 function plugSwitch(doc, name, off, act) {
-  const s = doc.createElement("button");
-  s.className = "switch" + (off ? "" : " on");
-  s.setAttribute("role", "switch");
-  s.setAttribute("aria-checked", off ? "false" : "true");
-  s.setAttribute("aria-label", `${name} ${off ? "off" : "on"}`);
+  const s = doc.createElement("input");
+  s.type = "checkbox";
+  s.checked = !off;
+  s.className = "plugsw";
+  s.setAttribute("aria-label", `${name} on`);
   s.title = off ? `${name} is off: she does not use it. Tap to turn it on` : `${name} is on: she uses it. Tap to turn it off`;
-  s.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (s.disabled) return;
+  s.addEventListener("click", (e) => e.stopPropagation());
+  s.addEventListener("change", () => {
     s.disabled = true;
-    s.classList.toggle("on", off);
-    s.setAttribute("aria-checked", off ? "true" : "false");
-    Promise.resolve(act(off ? "plugin_enable" : "plugin_disable", name, `turning ${name} ${off ? "on" : "off"}…`))
+    Promise.resolve(act(s.checked ? "plugin_enable" : "plugin_disable", name, `turning ${name} ${s.checked ? "on" : "off"}…`))
       .finally(() => { s.disabled = false; });
   });
   return s;
@@ -1923,7 +1922,7 @@ class NinaPluginsCard extends NinaBase {
       .pl { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
       .pl .what { flex: 1 1 100%; min-width: 0; } .pl .what div { font-size: .85em; color: rgba(255,255,255,.78); }
       /* its name, its pills and its on/off switch on one line, the switch at the right (plugSwitch) */
-      .pl .top { display: flex; align-items: center; gap: 6px; } .pl .top .pill { margin-left: 0; } .pl .top button.switch { margin-left: auto; }
+      .pl .top { display: flex; align-items: center; gap: 6px; } .pl .top .pill { margin-left: 0; } .pl .top .plugsw { margin-left: auto; }
       /* its name and state, its description, then its buttons on a line of their own (the user, 2026-12-05: the
          buttons beside it squeezed the description into a narrow column, the card three screens tall) */
       .br { border-bottom: 1px solid rgba(255,255,255,.1); } .br > summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }

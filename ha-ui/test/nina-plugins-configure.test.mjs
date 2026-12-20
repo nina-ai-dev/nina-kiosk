@@ -82,27 +82,26 @@ test("the plugin she ships (her personality) is installed with her: its switch, 
   assert.doesNotMatch(shipped, /plugin_uninstall|"Uninstall"/); // its comment may say "never Uninstall"
 });
 
-// Its on/off is a switch beside its name that shows the state (the user, 2026-12-20: "now Google say off, but probably
+// Its on/off is a checkbox beside its name, checked while it is on (the user, 2026-12-20: "now Google say off, but probably
 // it's just trigger to make it off"): on, it is drawn on and a tap turns it off; off, the other way. CONTROL: no
 // button labelled On or Off is left on a row.
-test("a plugin's on/off is a switch beside its name, showing its state", async () => {
+test("a plugin's on/off is a checkbox beside its name, checked while it is on", async () => {
   const fn = src.slice(src.indexOf("function plugSwitch("), src.indexOf("const configId = "));
   const plugSwitch = new Function(`${fn}; return plugSwitch;`)();
-  const el = () => { const a = {}, cls = new Set(), on = {};
-    return { attrs: a, cls, setAttribute(k, v) { a[k] = v; }, addEventListener(t, f) { on[t] = f; }, click() { on.click({ stopPropagation() {} }); },
-      set className(v) { cls.clear(); v.split(" ").filter(Boolean).forEach((c) => cls.add(c)); },
-      classList: { toggle(c, f) { f ? cls.add(c) : cls.delete(c); } } }; };
-  const doc = { createElement: () => el() };
+  const el = (tag) => { const a = {}, on = {};
+    return { tag, attrs: a, setAttribute(k, v) { a[k] = v; }, addEventListener(t, f) { on[t] = f; },
+      tap() { on.click?.({ stopPropagation() {} }); this.checked = !this.checked; on.change?.(); } }; };
+  const doc = { createElement: (tag) => el(tag) };
   const asked = [];
   const act = (a, n) => { asked.push([a, n]); return Promise.resolve(); };
   const on = plugSwitch(doc, "google-services", false, act);
-  assert.ok(on.cls.has("switch") && on.cls.has("on") && on.attrs["aria-checked"] === "true" && on.attrs.role === "switch");
-  on.click();
+  assert.ok(on.tag === "input" && on.type === "checkbox" && on.checked === true);
+  on.tap();
   assert.deepEqual(asked.at(-1), ["plugin_disable", "google-services"]);
-  assert.ok(!on.cls.has("on") && on.disabled, "turned off at the tap, and waits for her panel");
+  assert.ok(on.checked === false && on.disabled, "unchecked at the tap, and waits for her panel");
   const off = plugSwitch(doc, "tuya", true, act);
-  assert.ok(!off.cls.has("on") && off.attrs["aria-checked"] === "false");
-  off.click();
+  assert.ok(off.checked === false);
+  off.tap();
   assert.deepEqual(asked.at(-1), ["plugin_enable", "tuya"]);
   const card = src.slice(src.indexOf("class NinaPluginsCard extends NinaBase {"));
   const row = card.slice(card.indexOf("const rowOf = (p) => {"), card.indexOf("// the branches closed at first"));
