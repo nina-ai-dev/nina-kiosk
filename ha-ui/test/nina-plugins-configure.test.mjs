@@ -63,22 +63,48 @@ test("the plugin's row offers Configure only when the page has its card, first o
   assert.match(row, /if \(!configCard\(document, p\.name\)\) return;/);
   assert.match(row, /x\.textContent = "Configure"/);
   assert.match(row, /goConfigure\(document, p\.name\)/);
-  // an installed plugin's row: Configure before On / Off / Restart / Upgrade / Roll back / Uninstall; any other row too
-  assert.ok(row.indexOf("row.append(what); configure();") > 0 && row.indexOf("row.append(what); configure();") < row.indexOf('mini("On"'));
+  // an installed plugin's row: Configure before Restart / Upgrade / Roll back / Uninstall; any other row too
+  assert.ok(row.indexOf("row.append(what); configure();") > 0 && row.indexOf("row.append(what); configure();") < row.indexOf('mini("Restart"'));
   assert.match(row, /\} else \{ row\.append\(what\); configure\(\); \}/);
   assert.equal(row.match(/row\.append\(what\)/g).length, 3); // the one she ships, an installed one, any other
   assert.equal(row.match(/row\.append\(what\); configure\(\);/g).length, 3);
 });
 
-test("the plugin she ships (her personality) is installed with her: Off or On, an upgrade from the store, never Uninstall (K2)", () => {
+test("the plugin she ships (her personality) is installed with her: its switch, an upgrade from the store, never Uninstall (K2)", () => {
   const card = src.slice(src.indexOf("class NinaPluginsCard extends NinaBase {"));
   const row = card.slice(card.indexOf("const rowOf = (p) => {"), card.indexOf("// the branches closed at first"));
   const shipped = row.slice(row.indexOf("if (p.shipped && !p.installed) {"), row.indexOf("const inst = byName.get(p.name);"));
   assert.ok(shipped.length > 0);
   assert.match(shipped, /pill\.textContent = "installed"/);
-  assert.match(shipped, /mini\("Off", "plugin_disable"/);
-  assert.match(shipped, /mini\("On", "plugin_enable"/);
+  assert.match(shipped, /top\.append\(plugSwitch\(document, p\.name, !!p\.off,/);
   assert.match(shipped, /"plugin_install"/);
   assert.match(shipped, /return row;/);
   assert.doesNotMatch(shipped, /plugin_uninstall|"Uninstall"/); // its comment may say "never Uninstall"
+});
+
+// Its on/off is a switch beside its name that shows the state (the user, 2026-12-20: "now Google say off, but probably
+// it's just trigger to make it off"): on, it is drawn on and a tap turns it off; off, the other way. CONTROL: no
+// button labelled On or Off is left on a row.
+test("a plugin's on/off is a switch beside its name, showing its state", async () => {
+  const fn = src.slice(src.indexOf("function plugSwitch("), src.indexOf("const configId = "));
+  const plugSwitch = new Function(`${fn}; return plugSwitch;`)();
+  const el = () => { const a = {}, cls = new Set(), on = {};
+    return { attrs: a, cls, setAttribute(k, v) { a[k] = v; }, addEventListener(t, f) { on[t] = f; }, click() { on.click({ stopPropagation() {} }); },
+      set className(v) { cls.clear(); v.split(" ").filter(Boolean).forEach((c) => cls.add(c)); },
+      classList: { toggle(c, f) { f ? cls.add(c) : cls.delete(c); } } }; };
+  const doc = { createElement: () => el() };
+  const asked = [];
+  const act = (a, n) => { asked.push([a, n]); return Promise.resolve(); };
+  const on = plugSwitch(doc, "google-services", false, act);
+  assert.ok(on.cls.has("switch") && on.cls.has("on") && on.attrs["aria-checked"] === "true" && on.attrs.role === "switch");
+  on.click();
+  assert.deepEqual(asked.at(-1), ["plugin_disable", "google-services"]);
+  assert.ok(!on.cls.has("on") && on.disabled, "turned off at the tap, and waits for her panel");
+  const off = plugSwitch(doc, "tuya", true, act);
+  assert.ok(!off.cls.has("on") && off.attrs["aria-checked"] === "false");
+  off.click();
+  assert.deepEqual(asked.at(-1), ["plugin_enable", "tuya"]);
+  const card = src.slice(src.indexOf("class NinaPluginsCard extends NinaBase {"));
+  const row = card.slice(card.indexOf("const rowOf = (p) => {"), card.indexOf("// the branches closed at first"));
+  assert.doesNotMatch(row, /mini\("(On|Off)"/);
 });

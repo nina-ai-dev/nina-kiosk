@@ -56,9 +56,8 @@ test("the Plugins card says which of two unrelated images she runs above the lis
   assert.match(body, /prem\.hidden = !v\.premises; prem\.textContent = v\.premises \|\| "";/);
 });
 
-test("an installed plugin without a process has Off too (the way to choose which image runs); Restart only with one", () => {
+test("an installed plugin without a process has its on/off switch too (the way to choose which image runs); Restart only with one", () => {
   const body = cards.slice(cards.indexOf("class NinaPluginsCard"), cards.indexOf("class NinaPluginSettingsCard"));
-  assert.match(body, /if \(inst\.off\) mini\("On", "plugin_enable"/);
-  assert.match(body, /else \{ mini\("Off", "plugin_disable", [^;]*; if \(inst\.state\) mini\("Restart", "plugin_restart"/);
-  assert.doesNotMatch(body, /else if \(inst\.state\) \{ mini\("Off"/);
+  assert.match(body, /top\.append\(plugSwitch\(document, p\.name, !!inst\.off,/); // whatever its process
+  assert.match(body, /if \(!inst\.off && inst\.state\) mini\("Restart", "plugin_restart"/);
 });

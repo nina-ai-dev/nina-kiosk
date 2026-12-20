@@ -1883,6 +1883,27 @@ function pluginTally(plugins, installed, used) {
 // config) and its settings card has no Test of its own (that card's Test is its own check): every plugin answers "is
 // it working?", in her host's words when it brings no check (G1, nina-live plugintest.go; the Play testers)
 const testHere = (p, v, used) => !!(p && (p.installed || used)) && !(v?.settings || []).some((c) => c.name === p.name && c.test);
+// plugSwitch: a plugin's on/off as her switch, beside its name (the user, 2026-12-20: "now Google say off, but probably
+// it's just trigger to make it off": a button labelled Off read as the plugin's state). It shows the state, on or off,
+// and a tap turns it to the other; it waits, greyed, until her panel answers (the settings event draws the card again).
+function plugSwitch(doc, name, off, act) {
+  const s = doc.createElement("button");
+  s.className = "switch" + (off ? "" : " on");
+  s.setAttribute("role", "switch");
+  s.setAttribute("aria-checked", off ? "false" : "true");
+  s.setAttribute("aria-label", `${name} ${off ? "off" : "on"}`);
+  s.title = off ? `${name} is off: she does not use it. Tap to turn it on` : `${name} is on: she uses it. Tap to turn it off`;
+  s.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (s.disabled) return;
+    s.disabled = true;
+    s.classList.toggle("on", off);
+    s.setAttribute("aria-checked", off ? "true" : "false");
+    Promise.resolve(act(off ? "plugin_enable" : "plugin_disable", name, `turning ${name} ${off ? "on" : "off"}…`))
+      .finally(() => { s.disabled = false; });
+  });
+  return s;
+}
 const configId = (name) => (/^[a-z0-9][a-z0-9-]{0,63}$/.test(name || "") ? `config-${name}` : "");
 function configCard(doc, name) { const id = configId(name); return (id && doc?.getElementById?.(id)) || null; }
 function goConfigure(doc, name) {
@@ -1901,6 +1922,8 @@ class NinaPluginsCard extends NinaBase {
       .mk .n { flex: 1; min-width: 0; } .mk .n div { font-size: .8em; color: rgba(255,255,255,.65); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .pl { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
       .pl .what { flex: 1 1 100%; min-width: 0; } .pl .what div { font-size: .85em; color: rgba(255,255,255,.78); }
+      /* its name, its pills and its on/off switch on one line, the switch at the right (plugSwitch) */
+      .pl .top { display: flex; align-items: center; gap: 6px; } .pl .top .pill { margin-left: 0; } .pl .top button.switch { margin-left: auto; }
       /* its name and state, its description, then its buttons on a line of their own (the user, 2026-12-05: the
          buttons beside it squeezed the description into a narrow column, the card three screens tall) */
       .br { border-bottom: 1px solid rgba(255,255,255,.1); } .br > summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
@@ -1955,7 +1978,8 @@ class NinaPluginsCard extends NinaBase {
       if (used) pill.className = "pill ruled";
       const sc = sourceChoice(p); // listed by several marketplaces: one card, the others a choice (nina-live onePerName)
       const d = document.createElement("div"); d.textContent = (p.description || "") + (p.version ? ` · ${p.version}` : "") + (p.marketplace ? ` · ${sc?.mark || "from " + p.marketplace}` : "") + targetsLine(p.targets);
-      what.append(b, pill, d);
+      const top = document.createElement("span"); top.className = "top"; top.append(b, pill);
+      what.append(top, d);
       // Configure: its settings card on this page (configCard), first of its buttons; none: no button
       const configure = () => {
         if (!configCard(document, p.name)) return;
@@ -1966,11 +1990,10 @@ class NinaPluginsCard extends NinaBase {
       if (p.shipped && !p.installed) { // she ships it (her personality: nina-core, the Pocket): installed with her, Off, never Uninstall
         pill.textContent = "installed"; pill.className = "pill ruled";
         d.textContent += ` · ships with her${p.shipped_version ? ` (${p.shipped_version})` : ""}`;
+        top.append(plugSwitch(document, p.name, !!p.off, (a, n, w) => this.act(a, n, w))); // on or off, beside its name
         row.append(what); configure();
         const mini = (label, action, arg, wait) => { const x = document.createElement("button"); x.className = "ghost"; x.textContent = label;
           x.addEventListener("click", () => this.act(action, arg, wait)); row.append(x); };
-        if (p.off) mini("On", "plugin_enable", p.name, `turning ${p.name} on…`);
-        else mini("Off", "plugin_disable", p.name, `turning ${p.name} off…`);
         if (p.version && p.shipped_version && p.version !== p.shipped_version) // the store's later one runs in its place (nina-live withInstalled)
           mini(`Upgrade to ${p.version}`, "plugin_install", p.marketplace ? `${p.name}@${p.marketplace}` : p.name, `upgrading ${p.name}…`);
         return row;
@@ -1978,7 +2001,8 @@ class NinaPluginsCard extends NinaBase {
       const inst = byName.get(p.name); // installed: its process and versions (nina-live plugin-lifecycle: supervisor, store)
       if (inst && p.installed && !p.builtin) {
         const is = installedState(inst), st = is.pill;
-        if (st) { const sp = document.createElement("span"); sp.className = "pill" + (st === "ready" ? " ruled" : ""); sp.textContent = st; what.insertBefore(sp, d); }
+        if (st && st !== "off") { const sp = document.createElement("span"); sp.className = "pill" + (st === "ready" ? " ruled" : ""); sp.textContent = st; top.append(sp); } // off: its switch says it
+        top.append(plugSwitch(document, p.name, !!inst.off, (a, n, w) => this.act(a, n, w))); // on or off, beside its name
         const id = document.createElement("div");
         id.textContent = (inst.identity || `${inst.name}@${inst.marketplace}`) + ` · ${inst.version || "?"}` + (inst.previous ? ` · was ${inst.previous}` : "");
         what.append(id);
@@ -1986,11 +2010,10 @@ class NinaPluginsCard extends NinaBase {
         row.append(what); configure();
         const mini = (label, action, wait) => { const x = document.createElement("button"); x.className = "ghost"; x.textContent = label;
           x.addEventListener("click", () => this.act(action, p.name, wait)); row.append(x); };
-        if (inst.off) mini("On", "plugin_enable", `turning ${p.name} on…`);
-        // Off for every installed plugin, with a process or without one: a plugin of rules only (household,
-        // personality) had no Off, and Off is how the person chooses which image runs when two do not contain each
-        // other (2026-12-12; nina-live binding.go: the widest of those left on runs)
-        else { mini("Off", "plugin_disable", `turning ${p.name} off…`); if (inst.state) mini("Restart", "plugin_restart", `restarting ${p.name}…`); }
+        // on/off for every installed plugin, with a process or without one (its switch, beside its name): a plugin of rules
+        // only (household, personality) had no Off, and off is how the person chooses which image runs when two do not
+        // contain each other (2026-12-12; nina-live binding.go: the widest of those left on runs)
+        if (!inst.off && inst.state) mini("Restart", "plugin_restart", `restarting ${p.name}…`);
         if (p.version && inst.version && p.version !== inst.version) mini(`Upgrade to ${p.version}`, "plugin_upgrade", `upgrading ${p.name}…`);
         if (inst.previous) mini(`Roll back to ${inst.previous}`, "plugin_rollback", `rolling ${p.name} back…`);
       } else { row.append(what); configure(); }
