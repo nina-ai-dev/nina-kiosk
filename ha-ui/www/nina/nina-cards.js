@@ -1912,6 +1912,17 @@ function goConfigure(doc, name) {
   el.classList.add("configure"); setTimeout(() => el.classList.remove("configure"), 1800); // which card it is, briefly
   return true;
 }
+// installButton: a plugin row's Install or Uninstall, as it says what it does. A plugin she ships (Google, her
+// personality) with the store's later one installed is never removed: Uninstall takes that upgrade away and the
+// version she ships runs again, so the button says so (claudia, 2026-12-20: a person and the tester read
+// "Uninstall" there as removing the plugin).
+function installButton(p) {
+  if (p.builtin) return p.installed ? { label: "Use the app's own", wait: `uninstalling ${p.name}…` } : { label: "Update", wait: `installing ${p.name}…` };
+  if (!p.installed) return { label: "Install", wait: `installing ${p.name}…` };
+  if (p.shipped) return { label: "Back to built-in", wait: `going back to the built-in ${p.name}…`,
+    title: `Remove the store's ${p.version || "upgrade"}; the ${p.name} she ships${p.shipped_version ? ` (${p.shipped_version})` : ""} runs again` };
+  return { label: "Uninstall", wait: `uninstalling ${p.name}…` };
+}
 //   type: custom:nina-plugins-card
 class NinaPluginsCard extends NinaBase {
   setConfig(c) {
@@ -2044,9 +2055,9 @@ class NinaPluginsCard extends NinaBase {
       }
       if ((!p.builtin || p.upgradable) && !used) { // a builtin with a data part: its update installs here, uninstalled it is the app's own again
         const btn = document.createElement("button"); btn.className = p.installed ? "ghost" : "";
-        btn.textContent = p.builtin ? (p.installed ? "Use the app's own" : "Update") : p.installed ? "Uninstall" : "Install";
+        const ib = installButton(p); btn.textContent = ib.label; if (ib.title) btn.title = ib.title;
         const id = p.marketplace ? `${p.name}@${p.marketplace}` : p.name;
-        btn.addEventListener("click", () => p.installed ? this.act("plugin_uninstall", p.name, `uninstalling ${p.name}…`) : this.act("plugin_install", pick ? pick.value : id, `installing ${p.name}…`));
+        btn.addEventListener("click", () => p.installed ? this.act("plugin_uninstall", p.name, ib.wait) : this.act("plugin_install", pick ? pick.value : id, ib.wait));
         row.append(btn);
       }
       return row;
