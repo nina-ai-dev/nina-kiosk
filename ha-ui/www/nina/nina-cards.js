@@ -1955,14 +1955,24 @@ class NinaPluginsCard extends NinaBase {
     const m = this.root.querySelector(".msg");
     if (wait) m.textContent = wait;
     const r = await api("/api/do", { action, arg: arg || "" }).catch((e) => ({ error: String(e) }));
-    m.textContent = r?.error ? r.error : (this.v?.last || "");
+    if (r?.error) m.textContent = r.error;
+    else this.said(this.v?.last, true);
     return r;
+  }
+  // said: her panel's last word on the marketplace (market.last), shown once and gone after a while, as her other
+  // cards' are; drawn again with every settings event it would stay for good (claudia, Pocket 200, 2026-12-20:
+  // "google-services on" stayed beside Check again after the switch)
+  said(t, again) {
+    const m = this.root.querySelector(".msg");
+    if (!t || (t === this.shown && !again)) return;
+    this.shown = t; m.textContent = t;
+    clearTimeout(this.tm); this.tm = setTimeout(() => { if (m.textContent === t) m.textContent = ""; }, 5000);
   }
   take(v) {
     if (!v) { this.root.querySelector(".list").innerHTML = '<div class="empty">no marketplace on her panel (an older Nina)</div>'; return; }
     this.v = v;
     const q = (x) => this.root.querySelector(x);
-    if (v.last) q(".msg").textContent = v.last;
+    this.said(v.last);
     const prem = q(".prem"); prem.hidden = !v.premises; prem.textContent = v.premises || "";
     const list = q(".list"); list.replaceChildren();
     const byName = new Map((v.installed || []).map((i) => [i.name, i]));
