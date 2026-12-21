@@ -25,11 +25,13 @@ test("CONTROL: any other step keeps its Next as before, never a sign-in button",
 
 // the page's own lines, run with a stand-in link and clock
 const from2 = page.indexOf('const back = document.querySelector("a.back");'), to2 = page.indexOf('document.querySelector("main").appendChild(c);');
-const run = () => {
-  const back = { hidden: true }, timers = [], card = { on: null, addEventListener(_, f) { this.on = f; } };
+const run = (search = "") => {
+  const attrs = { href: "shell.html", title: "Her own screen" };
+  const back = { hidden: true, textContent: "Back to Nina", removeAttribute(n) { delete attrs[n]; }, attrs };
+  const timers = [], card = { on: null, addEventListener(_, f) { this.on = f; } };
   const doc = { querySelector: () => back };
-  new Function("document", "c", "setTimeout", "clearTimeout", page.slice(from2, to2))(
-    doc, card, (f) => { timers.push(f); return timers.length; }, (i) => { if (i) timers[i - 1] = null; });
+  new Function("document", "c", "setTimeout", "clearTimeout", "location", page.slice(from2, to2))(
+    doc, card, (f) => { timers.push(f); return timers.length; }, (i) => { if (i) timers[i - 1] = null; }, { search });
   const state = (active, restarting) => card.on({ detail: { active, restarting } });
   return { back, timers, state };
 };
@@ -48,4 +50,18 @@ test("Back to Nina shows when nothing brings her back: a restart not back in tim
   assert.equal(p.back.hidden, false, "the restart did not bring her back");
   const q = run();
   q.state(false, false); assert.equal(q.back.hidden, false, "finished, no restart");
+});
+
+// opened by her Qt app (?app=qt, the user 2026-12-21): her window comes to the front by itself when her setup ends, so
+// the page says so where "Back to Nina" was, at the same moments, and leads nowhere. CONTROL: a browser's own setup
+// keeps its link to her screen
+test("opened by her Qt app: no link to her web screen, the page says she is back in her window", () => {
+  const p = run("?app=qt");
+  assert.equal(p.back.attrs.href, undefined);
+  assert.match(p.back.textContent, /back in her window/);
+  p.state(true, false); assert.equal(p.back.hidden, true, "a step open");
+  p.state(false, false); assert.equal(p.back.hidden, false, "her setup ended");
+  const q = run("");
+  assert.equal(q.back.attrs.href, "shell.html", "CONTROL: a browser's setup");
+  assert.equal(q.back.textContent, "Back to Nina");
 });

@@ -32,6 +32,12 @@
   // comes back by itself): not while a step is open, not while she restarts (her screen comes back by itself); after
   // her setup with no restart, or a restart not back in 45 s, it shows
   const back = document.querySelector("a.back");
+  // opened by her Qt app (?app=qt): her window is where she is; it comes to the front by itself when her setup ends
+  // (her core back from its restart), so this page says so instead of leading to her web screen (the user, 2026-12-21)
+  if (new URLSearchParams(location.search).get("app") === "qt") {
+    back.removeAttribute("href"); back.removeAttribute("title");
+    back.textContent = "Done: Nina is back in her window. You can close this tab.";
+  }
   let stale = 0;
   c.addEventListener("nina-setup-state", (e) => {
     const { active, restarting } = e.detail;
