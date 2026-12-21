@@ -328,7 +328,7 @@ class NinaCard extends HTMLElement {
         b.addEventListener("click", async () => {
           const was = window.NinaApp ? window.NinaApp.get(b.dataset.p) : !!hub.prefs?.[b.dataset.p];
           this.toggle(b.dataset.p);
-          if (b.dataset.p === "mic" && deafAsleep()) this.api("/api/do", { action: was ? "sleep" : "wake", arg: "" }).catch(() => {}); // deafAsleep
+          if (b.dataset.p === "mic" && deafAsleep()) this.act(was ? "sleep" : "wake", "").catch(() => {}); // deafAsleep
           if (was) return; // turned off: nothing to open
           // on a Home Assistant dashboard (not her own screen, not opened large already): the mic brings
           // her card up large, the conversation readable while you talk (the user, 2026-11-25)
