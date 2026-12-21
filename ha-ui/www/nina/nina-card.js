@@ -68,14 +68,11 @@ function writeHint(n) { return `Write to ${n} below.`; }
 // deafAsleep: her app on a tablet that cannot hear her name itself (her ears asleep are Google's transcription): asleep
 // she does not listen (the user, 2026-12-21, the Fire: "she's still transcribing everything she heard around ... When
 // she sleeps, she doesn't listen. When I put mic off, she going to sleep. When I put mic on, she wake up. When I click
-// on her mic bubble, she wake up."). Her falling asleep switches the mic off; the mic off puts her to sleep, on wakes
-// her; her orb tapped switches the mic on and wakes her. A device that hears her name itself (the Pixel) is unchanged.
-const deaf = { awake: null };
+// on her mic bubble, she wake up."). The mic is the person's: off puts her to sleep, on wakes her; her orb tapped switches
+// the mic on and wakes her. Her falling asleep by herself leaves the mic as it is (the user, 2026-12-21, on 211: "you got
+// it inverse ... now it's like she going to sleep and switching mic off"). A device that hears her name itself (the
+// Pixel) is unchanged.
 const deafAsleep = (s) => !!window.NinaApp && Math.min(screen.width, screen.height) >= 600 && !hub.prefs?.wake_word && (!s || s.ears !== "local");
-const deafSlept = (s) => { // her status, from every card (once per change)
-  const was = deaf.awake; deaf.awake = !!s.awake;
-  if (was === true && !s.awake && deafAsleep(s) && window.NinaApp.get("mic")) { window.NinaApp.set("mic", false); setTimeout(() => hub.emit(), 50); }
-};
 function micHint(n, wake) { return wake ? `Say “Hey ${n}”, or tap the mic.` : "Tap the mic."; }
 function wakeHeard(h) { const c = h?.choices?.wake_word; return !!c && (h.prefs?.wake_word ?? c[0] === "on"); }
 const MIC_HINT = /^(Say “.+”, or tap the mic\.|Tap the mic\.)$/;
@@ -1367,7 +1364,6 @@ class NinaCard extends HTMLElement {
     else { e.removeAttribute("title"); e.removeAttribute("aria-label"); }
   }
   status(s) {
-    deafSlept(s);
     const orb = this.root.querySelector(".orb");
     orb.className = "orb" + (s.awake ? "" : " asleep") + (s.hearing ? " hearing" : "") + (s.speaking ? " speaking" : "");
     if (this.frames) {
