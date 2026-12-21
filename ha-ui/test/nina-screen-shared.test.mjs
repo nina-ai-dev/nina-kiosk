@@ -88,6 +88,15 @@ test("her core's write (no page's) is shown by every page; an older record than 
   assert.equal(a.card.followed.length, 1, "an older record was shown");
 });
 
+test("her core started again (another epoch): its revisions anew, shown though lower than the last known", () => {
+  const pn = panel(), a = page(pn);
+  a.followScreen({ ev: "screen", rev: 7, epoch: 100, openGuest: "x" });
+  a.followScreen({ ev: "screen", rev: 1, epoch: 200, openGuest: "y" });
+  assert.deepEqual(a.card.followed.map((r) => r.openGuest), ["x", "y"], "the new run's first record was not shown");
+  a.followScreen({ ev: "screen", rev: 1, epoch: 200, openGuest: "z" }); // CONTROL: the same run, not newer
+  assert.equal(a.card.followed.length, 2);
+});
+
 test("canon: the same record whatever the order of its keys (her panel's Go sorts them)", () => {
   assert.equal(canon({ b: 1, a: { d: [2, { y: 1, x: 2 }], c: null } }), canon({ a: { c: null, d: [2, { x: 2, y: 1 }] }, b: 1 }));
 });

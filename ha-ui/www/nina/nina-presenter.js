@@ -131,7 +131,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     const s = this.screen;
     if (this.screenRestored) return;
     this.screenRestored = true; // once, at the page's start: a reconnect follows the record instead (followScreen)
-    if (typeof sc?.rev === "number") this.screenRev = Math.max(this.screenRev, sc.rev); // the record's, as this page knows it
+    if (typeof sc?.rev === "number") { this.screenRev = sc.rev; this.screenEpoch = sc.epoch; } // the record's, as this page knows it
     if (!sc || s.stg || s.openGuest || Object.keys(s.guests || {}).length) return;
     if (!sc.at || Date.now() / 1000 - sc.at > 1800) return;
     // a stage shown again after her start comes back still: nothing plays until the person or she plays it (the
@@ -193,6 +193,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
   // of its own not yet told holds what it hears, tells its record, and the last write is the record (the one heard
   // meanwhile is shown only if it came after). A page that reconnects takes the record it missed (connect).
   screenRev: 0,                                     // the record's last revision this page knows
+  screenEpoch: undefined,                           // the run of her core that revision is of (a restart: anew)
   screenId: Math.random().toString(36).slice(2, 10), // this page, as its writes name it ("from")
   screenSent: "",                                   // the record last told or heard (canon): not told again
   recOf(s) { // the record of what a screen shows, as her panel keeps it
@@ -216,7 +217,9 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
   },
   // followScreen: the record after another screen's write, or her core's (a "screen" event; her state's on a reconnect)
   followScreen(rec) {
-    if (!rec || typeof rec.rev !== "number" || rec.rev <= this.screenRev) return;
+    if (!rec || typeof rec.rev !== "number") return;
+    if (rec.epoch !== this.screenEpoch) { this.screenEpoch = rec.epoch; this.screenRev = 0; } // her core started again: its revisions anew
+    if (rec.rev <= this.screenRev) return;
     this.screenRev = rec.rev;
     if (rec.from === this.screenId) return; // this page's own write, told back
     if (this.saveT || this.saving) { this.held = rec; return; } // a change of its own still to tell: held
@@ -241,7 +244,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     this.started = true; this.panel = panel;
     const stream = ninaStream(panel);
     const connect = () => { // her state, at the start and on each reconnect
-      port(panel).state().then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); if (this.screenRestored) this.followScreen(s.facts?.screen); else this.screenFrom(s.facts?.screen); })
+      port(panel).state().then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); if (!this.screenRestored) this.screenFrom(s.facts?.screen); else if (s.facts?.screen) this.followScreen(s.facts.screen); else this.screenRev = 0; })
         .catch(() => { this.status = null; this.emit(); });
     };
     // the conversation so far (her panel's /api/conversation): a page starting shows it, as a screen that was there would
