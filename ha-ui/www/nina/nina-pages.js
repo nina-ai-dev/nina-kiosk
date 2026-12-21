@@ -147,6 +147,13 @@ export async function pagesOf(state, q = new URLSearchParams()) {
       // its cards on her settings page (communication: her WhatsApp card), each with the plugin's name: make tags
       // them, and the Plugins card's Configure goes to the first (the user, 2026-12-12)
       theirSettings.push(...(c.settings || []).map(([tag, conf]) => [tag, conf, p.name]));
+      // a slot whose card is data (cards.json "data"; nina-live docs/design/qt-view.md step 5): her nina-plugin-card
+      // draws it from the plugin's Card, as a Qt view does with its own components
+      for (const slot of c.data || []) {
+        const card = ["nina-plugin-card", { plugin: p.name, title: p.title }];
+        if (slot === "settings") theirSettings.push([...card, p.name]);
+        else if (slot === "home") home.cards.push(card);
+      }
       theirs.push(...(c.pages || []).filter((pg) => !herPages.includes(pg.path))); // her own pages, not a plugin's
       Object.assign(pluginTools, c.tools || {});
     }
