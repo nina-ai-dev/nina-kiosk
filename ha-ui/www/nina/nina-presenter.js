@@ -16,6 +16,9 @@ import { port } from "./nina-port.js"; // how her screens reach her panel: the o
 
 const HERE = new URL(".", import.meta.url); // her screens' files (views.json, the scenes), beside this one
 export const ninaStream = (panel) => port(panel).stream(); // her panel's one stream a page (nina-port.js)
+// canon: a value as JSON with its keys in order (her panel's Go answers sort them; a page keeps them as made)
+export const canon = (v) => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x);
 
 export const hub = window.__ninaHub || (window.__ninaHub = {
   msgs: [], status: null, prefs: null, cards: new Set(), started: false, said: "", nina: null, panel: null,
@@ -126,14 +129,17 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
   // with nothing shown, when it is recent (half an hour)
   screenFrom(sc) {
     const s = this.screen;
-    if (!sc || this.screenRestored || s.stg || s.openGuest || Object.keys(s.guests || {}).length) return;
-    this.screenRestored = true;
+    if (this.screenRestored) return;
+    this.screenRestored = true; // once, at the page's start: a reconnect follows the record instead (followScreen)
+    if (typeof sc?.rev === "number") this.screenRev = Math.max(this.screenRev, sc.rev); // the record's, as this page knows it
+    if (!sc || s.stg || s.openGuest || Object.keys(s.guests || {}).length) return;
     if (!sc.at || Date.now() / 1000 - sc.at > 1800) return;
     // a stage shown again after her start comes back still: nothing plays until the person or she plays it (the
     // maintainer, 2026-12-10: her phone put YouTube on at each restart, and its sound sent her to sleep as another
     // program). The record says so itself, also while it is kept for later (beside her pages): not playing.
     s.guests = sc.guests || {}; s.openGuest = sc.openGuest || null;
     s.stg = sc.stg ? { ...sc.stg, playing: false, still: true } : null;
+    this.screenSent = canon(this.recOf(sc));
     this.cards.forEach((c) => c.c?.shared && c.restore?.());
   },
   // show: a glyph tapped (her card's dock), the one rule for every thing her screen shows, whatever it is (the user,
@@ -180,20 +186,62 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     }
     return this.tpl.then(({ m, pages, conf, scenes }) => m.cardFor(pages, conf, scenes, tool, g?.args || {})).catch(() => null);
   },
-  // saveScreen: what her screen shows, told to her panel (/api/screen), half a second after the last change
+  // what her screens show is kept once, by her panel (her core: nina-live docs/design/qt-view.md, step 4): every screen
+  // (this page, her phone, a head unit) draws the same. Her panel tells every screen the record after each write (its
+  // "screen" event, with its revision). Each screen draws what her events say by itself (a tool's card), so two write
+  // the same at once; the person's change on one of them must not be lost to the other's write: a page with a change
+  // of its own not yet told holds what it hears, tells its record, and the last write is the record (the one heard
+  // meanwhile is shown only if it came after). A page that reconnects takes the record it missed (connect).
+  screenRev: 0,                                     // the record's last revision this page knows
+  screenId: Math.random().toString(36).slice(2, 10), // this page, as its writes name it ("from")
+  screenSent: "",                                   // the record last told or heard (canon): not told again
+  recOf(s) { // the record of what a screen shows, as her panel keeps it
+    const stg = s.stg ? { what: s.stg.what, o: s.stg.o || {}, min: !!s.stg.min } : null;
+    return { guests: s.guests || {}, openGuest: s.openGuest || null, stg };
+  },
+  // saveScreen: what her screen shows, told to her panel (/api/screen), half a second after the last change; not when
+  // it is the record just heard (another screen's: following it is no change of ours)
   saveScreen() {
     clearTimeout(this.saveT);
     this.saveT = setTimeout(() => {
-      const s = this.screen, stg = s.stg ? { what: s.stg.what, o: s.stg.o || {}, min: !!s.stg.min } : null;
-      port(this.panel).screen({ guests: s.guests || {}, openGuest: s.openGuest || null, stg }).catch(() => {});
+      this.saveT = 0;
+      const rec = this.recOf(this.screen), key = canon(rec);
+      if (key === this.screenSent) { this.heldScreen(0); return; }
+      this.screenSent = key; this.saving = true;
+      port(this.panel).screen({ ...rec, from: this.screenId }).then((a) => {
+        const r = typeof a?.rev === "number" ? a.rev : 0;
+        this.saving = false; this.screenRev = Math.max(this.screenRev, r); this.heldScreen(r);
+      }).catch(() => { this.saving = false; this.heldScreen(0); });
     }, 500);
+  },
+  // followScreen: the record after another screen's write, or her core's (a "screen" event; her state's on a reconnect)
+  followScreen(rec) {
+    if (!rec || typeof rec.rev !== "number" || rec.rev <= this.screenRev) return;
+    this.screenRev = rec.rev;
+    if (rec.from === this.screenId) return; // this page's own write, told back
+    if (this.saveT || this.saving) { this.held = rec; return; } // a change of its own still to tell: held
+    this.showScreen(rec);
+  },
+  // heldScreen: this page's write told (its revision r): the record heard meanwhile, shown if it came after
+  heldScreen(r) { const h = this.held; this.held = null; if (h && h.rev > r) this.showScreen(h); },
+  // showScreen: a record shown by the cards that share it (follow), kept as the presenter's when none does
+  showScreen(rec) {
+    this.screenSent = canon(this.recOf(rec));
+    let shown = false;
+    this.cards.forEach((c) => { if (c.c?.shared && c.follow) { c.follow(rec); shown = true; } });
+    if (!shown) {
+      const s = this.screen;
+      s.guests = rec.guests || {}; s.openGuest = rec.openGuest || null;
+      s.stg = rec.stg ? { ...rec.stg, playing: false, still: true } : null;
+    }
+    this.emit();
   },
   start(panel) {
     if (this.started) return;
     this.started = true; this.panel = panel;
     const stream = ninaStream(panel);
     const connect = () => { // her state, at the start and on each reconnect
-      port(panel).state().then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); this.screenFrom(s.facts?.screen); })
+      port(panel).state().then((s) => { this.prefs = s.prefs; this.choices = s.choices || null; this.settings = s.facts?.settings || null; this.status = s.status; this.persona = s.facts?.persona?.artwork || this.persona; this.personas = s.facts?.personas || this.personas; told(who(this)); this.surprises = s.facts?.surprises || this.surprises; this.emit(); if (this.screenRestored) this.followScreen(s.facts?.screen); else this.screenFrom(s.facts?.screen); })
         .catch(() => { this.status = null; this.emit(); });
     };
     // the conversation so far (her panel's /api/conversation): a page starting shows it, as a screen that was there would
@@ -215,6 +263,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
                 "the photos were not added: " + (e.error || e.state) };
             this.emit(); break;
           case "typed": this.add("user", e.text); break;
+          case "screen": this.followScreen(e); break; // what her screens show, after a write (another screen's, her core's)
           case "card": if (e.card) { upsert(this.msgs, e.card); this.trim(); this.emit(); } break; // her choice cards (nina-choice.js)
           case "presence": // her core's presence change (nina-live core.Presence): the screen's own where no viewer sensor tells it
             // (Nina Pocket: the camera's Sight; the maintainer, 2026-12-16: motion makes her face look up)

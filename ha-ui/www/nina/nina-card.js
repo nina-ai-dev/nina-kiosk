@@ -39,7 +39,7 @@ import { SCROLL } from "./nina-ui.js"; // her thin scrollbar, as every card's
 const EXPAND = import(new URL(`nina-expand.js?v=m${Math.floor(Date.now() / 60000)}`, import.meta.url)); // a card opened large (its own version: fresh each minute, like nina-boot's)
 // one event stream to her panel per page, shared by all of Nina's modules (a browser keeps six
 // connections to a host: a stream each, on two pages, left none for her panel's other requests)
-import { hub, remote } from "./nina-presenter.js";
+import { hub, remote, canon } from "./nina-presenter.js";
 import { port, panelOf } from "./nina-port.js"; // how her screens reach her panel: the only transport
 import { cardHTML, tapOf, CHOICE_CSS } from "./nina-choice.js";
 import { who } from "./nina-who.js";
@@ -504,6 +504,28 @@ class NinaCard extends HTMLElement {
     const s = hub.screen.stg;
     if (s) { hub.screen.stg = null; this.stageOpen(s.what, s.o || {}, !!s.still); if (s.min) this.stageMin(); }
     else if (hub.screen.openGuest && hub.screen.guests[hub.screen.openGuest]) this.guestOpen(hub.screen.openGuest);
+    this.guestDock();
+  }
+  // follow: what another screen or her core now shows (the presenter's followScreen: the record her panel keeps), shown
+  // here too: the glyphs, the card open, the stage. A stage here that is the same (its kind and options) plays on as it
+  // plays here; another comes still (a video plays where it was asked, not on every screen at once). Beside her pages
+  // nothing goes over her face (restore's rule): the record is kept for the switch upright.
+  follow(rec) {
+    const shell = window.__ninaShell, alone = shell ? shell.faceStage : true, want = rec.stg || null;
+    this.guests = rec.guests || {};
+    const same = want && this.stg && want.what === this.stg.what && canon(want.o || {}) === canon(this.stg.o || {});
+    if (!want && this.stg) this.stageEnd(true);
+    else if (want && !same) {
+      if (alone) this.stageOpen(want.what, want.o || {}, true);
+      else { this.stageEnd(true); this.stg = { ...want, playing: false, still: true }; }
+    }
+    if (want && this.stg && alone) {
+      if (want.min && !this.stg.min) this.stageMin();
+      else if (!want.min && this.stg.min) this.stageShow();
+    }
+    const open = rec.openGuest && this.guests[rec.openGuest] ? rec.openGuest : null;
+    if (alone && open !== this.overOpen()) { if (open) this.guestOver(open); else this.guestMin(); }
+    this.openGuest = open;
     this.guestDock();
   }
   // face builds the frames' stack (the base, then the overlays).
@@ -1403,7 +1425,7 @@ class NinaCard extends HTMLElement {
 }
 // what her screen shows, told to her panel after each change (the presenter's saveScreen): a page starting, here or on
 // another screen, shows it again
-for (const m of ["guestOpen", "guestMin", "guestEnd", "stageOpen", "stageMin", "stageEnd"]) {
+for (const m of ["guestOpen", "guestOver", "guestMin", "guestEnd", "stageOpen", "stageShow", "stageMin", "stageEnd"]) { // a glyph tapped (guestOver, stageShow) too
   const f = NinaCard.prototype[m];
   NinaCard.prototype[m] = function (...a) { const r = f.apply(this, a); if (this.c?.shared) hub.saveScreen(); return r; };
 }
