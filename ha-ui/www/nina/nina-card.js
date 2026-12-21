@@ -1290,7 +1290,7 @@ class NinaCard extends HTMLElement {
       return;
     }
     const on = !hub.prefs?.[p];
-    try { await port(this.panel).prefs({ [p]: on }); hub.prefs = Object.assign(hub.prefs || {}, { [p]: on }); hub.emit(); } catch (e) { this.state("her panel is not reachable"); }
+    try { await hub.setPrefs({ [p]: on }); } catch (e) { this.state("her panel is not reachable"); }
   }
   showPrefs() {
     // (her app's radio: its guest card's tab on the edge, not a button in the bar: the user, 2026-11-28)

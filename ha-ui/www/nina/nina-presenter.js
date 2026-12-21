@@ -193,6 +193,20 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
   // the same at once; the person's change on one of them must not be lost to the other's write: a page with a change
   // of its own not yet told holds what it hears, tells its record, and the last write is the record (the one heard
   // meanwhile is shown only if it came after). A page that reconnects takes the record it missed (connect).
+  // her prefs written: an answer drawn only when it is the last write's and no prefs event came since it was sent; else
+  // her events (her order) have drawn it or something newer (an answer and its event come in either order: 45% event
+  // first through a car's NAT, nina-qt 2026-12-21; and two answers in either order)
+  prefsHeard: 0,                                    // prefs events heard
+  prefsWrites: 0,                                   // prefs writes sent
+  async setPrefs(patch) {
+    const n = ++this.prefsWrites, heard = this.prefsHeard;
+    const r = await port(this.panel).prefs(patch);
+    if (r?.error) throw new Error(r.error);
+    if (n !== this.prefsWrites || heard !== this.prefsHeard) return r; // a later write, or her event: theirs stands
+    this.prefs = Object.assign({}, this.prefs || {}, r && typeof r === "object" && !r.error ? r : patch);
+    this.emit();
+    return r;
+  },
   screenRev: 0,                                     // the record's last revision this page knows
   screenEpoch: undefined,                           // the run of her core that revision is of (a restart: anew)
   screenId: Math.random().toString(36).slice(2, 10), // this page, as its writes name it ("from")
@@ -364,7 +378,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
             // aloud by her second voice when the floor is free (or not at all: the screen keeps it)
             if (String(e.text || "").trim()) this.add("nina", e.text.trim());
             break;
-          case "prefs": this.prefs = e.prefs; this.emit(); break;
+          case "prefs": this.prefsHeard++; this.prefs = e.prefs; this.emit(); break;
           case "personas": this.personas = e; told(who(this)); this.emit(); break;
           case "persona":
             try { if (e.artwork) localStorage.setItem("nina.persona", e.artwork); } catch { /* no storage */ }
