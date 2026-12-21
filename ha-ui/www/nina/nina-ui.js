@@ -103,6 +103,14 @@ export const CSS = `${SCROLL()}
   button.switch:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid #f0a37f; outline-offset: 2px; }
   .head > button.switch { margin-left: auto; }
   .warn { color: #f0b08a; } /* a caution in her words: what leaves the device, what costs */
+  /* a plugin's card as data (nina-tree.js): its heading, its words in a row, its warning style, a list item's mark and
+     action, a result in error, an image, a code to scan */
+  h4 { margin: 10px 0 2px; font-weight: 600; font-size: .95em; } .row .u { opacity: .75; } .note.err { color: #f0a08a; }
+  ha-card.alert .title { color: #f0a08a; } .item.over { background: rgba(180,40,30,.45); border-radius: 8px; }
+  .item.chosen .what b { text-decoration: underline; } .item > button { align-self: center; }
+  img.image { max-width: 100%; border-radius: 8px; } .code { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 6px 0; }
+  .code[hidden] { display: none; } .code img { width: 220px; height: 220px; image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 8px; }
+  .code .ctext { word-break: break-all; font-size: .8em; opacity: .8; }
   [hidden] { display: none !important; } /* hidden whatever its display (a flex label, a row) */
   .empty { color: rgba(255,255,255,.7); padding: 12px 0; }
   /* a card's facilities in its head (headButtons) */
@@ -149,6 +157,13 @@ export const CATALOG = [
     html: `<div>a surprise <span class="pill open">open</span> <span class="pill ruled">ruled</span> <span class="pill">taken</span> · a key <span class="pill ok">set</span></div>` },
   { name: "empty", selector: ".empty", what: "nothing to show yet",
     html: `<div class="empty">Nothing yet.</div>` },
+  // a plugin's card as data (nina-tree.js; fsttm-live panel.proto Card): these too
+  { name: "heading", selector: "h4", what: "a part of a card, its name", html: `<h4>Its sensors</h4>` },
+  { name: "text", selector: ".row .u", what: "words in a row, after its controls",
+    html: `<div class="row"><label>Every</label><input type="number" value="30"><span class="u">seconds between readings</span></div>` },
+  { name: "image", selector: "img.image", what: "a picture of the plugin's", html: `<div class="empty">(an image)</div>` },
+  { name: "code", selector: ".code > img + .ctext", what: "a code to scan, and its text (sent apart: a pairing)",
+    html: `<div class="note">shown while a pairing is open</div>` },
 ];
 
 export const sheet = new CSSStyleSheet();

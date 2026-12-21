@@ -22,7 +22,7 @@ export const LOGS = { "nina-narration-card": "explain", "nina-home-log-card": "h
 // the elements her pages are made of, then her pages (pagesOf: the definitions alone, as her tests read them)
 export async function herPages(state, q = new URLSearchParams()) {
   await Promise.all(["./nina-icons.js", "./nina-domain-card.js", "./nina-cards.js", "./nina-weather.js", // ha-icon, not the shim's ha-card (below)
-    "./nina-narration-card.js", "./nina-sensors-card.js"].map((m) => import(m)));
+    "./nina-narration-card.js", "./nina-sensors-card.js", "./nina-plugin-card.js"].map((m) => import(m))); // a plugin's card as data
   return pagesOf(state, q);
 }
 
