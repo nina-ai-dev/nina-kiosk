@@ -132,6 +132,7 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     if (this.screenRestored) return;
     this.screenRestored = true; // once, at the page's start: a reconnect follows the record instead (followScreen)
     if (typeof sc?.rev === "number") { this.screenRev = sc.rev; this.screenEpoch = sc.epoch; } // the record's, as this page knows it
+    if (sc) this.screenBase = this.recOf(sc); // its guests: what this page's writes change (put, drop)
     if (!sc || s.stg || s.openGuest || Object.keys(s.guests || {}).length) return;
     if (!sc.at || Date.now() / 1000 - sc.at > 1800) return;
     // a stage shown again after her start comes back still: nothing plays until the person or she plays it (the
@@ -196,12 +197,15 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
   screenEpoch: undefined,                           // the run of her core that revision is of (a restart: anew)
   screenId: Math.random().toString(36).slice(2, 10), // this page, as its writes name it ("from")
   screenSent: "",                                   // the record last told or heard (canon): not told again
+  screenBase: null,                                 // that record: a write tells its guests' changes from it (put, drop)
   recOf(s) { // the record of what a screen shows, as her panel keeps it
     const stg = s.stg ? { what: s.stg.what, o: s.stg.o || {}, min: !!s.stg.min } : null;
     return { guests: s.guests || {}, openGuest: s.openGuest || null, stg };
   },
   // saveScreen: what her screen shows, told to her panel (/api/screen), half a second after the last change; not when
-  // it is the record just heard (another screen's: following it is no change of ours)
+  // it is the record just heard (another screen's: following it is no change of ours). Its guests are told as what
+  // changed since the record it last told or heard (put by key, drop), so a card her core put meanwhile stays (the
+  // qt-view design, step 5b); the open card and the stage as they are here.
   saveScreen() {
     clearTimeout(this.saveT);
     this.saveT = setTimeout(() => {
@@ -209,7 +213,19 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
       const rec = this.recOf(this.screen), key = canon(rec);
       if (key === this.screenSent) { this.heldScreen(0); return; }
       this.screenSent = key; this.saving = true;
-      port(this.panel).screen({ ...rec, from: this.screenId }).then((a) => {
+      const body = { openGuest: rec.openGuest, stg: rec.stg, from: this.screenId };
+      if (!this.screenBase) body.guests = rec.guests; // no record heard yet: all of them
+      else {
+        // the open card: only when this page changed it, and only from the one it saw (another opened meanwhile: kept)
+        if (rec.openGuest === this.screenBase.openGuest) delete body.openGuest;
+        else body.openWas = this.screenBase.openGuest;
+        const base = this.screenBase.guests || {}, put = {}, drop = Object.keys(base).filter((k) => !(k in rec.guests));
+        for (const [k, g] of Object.entries(rec.guests)) if (canon(g) !== canon(base[k] ?? null)) put[k] = g;
+        if (Object.keys(put).length) body.put = put;
+        if (drop.length) body.drop = drop;
+      }
+      this.screenBase = rec;
+      port(this.panel).screen(body).then((a) => {
         const r = typeof a?.rev === "number" ? a.rev : 0;
         this.saving = false; this.screenRev = Math.max(this.screenRev, r); this.heldScreen(r);
       }).catch(() => { this.saving = false; this.heldScreen(0); });
@@ -221,15 +237,17 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
     if (rec.epoch !== this.screenEpoch) { this.screenEpoch = rec.epoch; this.screenRev = 0; } // her core started again: its revisions anew
     if (rec.rev <= this.screenRev) return;
     this.screenRev = rec.rev;
-    if (rec.from === this.screenId) return; // this page's own write, told back
+    // this page's own write, told back: nothing to show unless it carries more (put and drop: a card her core put meanwhile)
+    if (rec.from === this.screenId && canon(this.recOf(rec)) === this.screenSent) return;
     if (this.saveT || this.saving) { this.held = rec; return; } // a change of its own still to tell: held
     this.showScreen(rec);
   },
   // heldScreen: this page's write told (its revision r): the record heard meanwhile, shown if it came after
-  heldScreen(r) { const h = this.held; this.held = null; if (h && h.rev > r) this.showScreen(h); },
+  // (or its own write's record, when it carries more than this page sent)
+  heldScreen(r) { const h = this.held; this.held = null; if (h && (h.rev > r || (h.rev === r && canon(this.recOf(h)) !== this.screenSent))) this.showScreen(h); },
   // showScreen: a record shown by the cards that share it (follow), kept as the presenter's when none does
   showScreen(rec) {
-    this.screenSent = canon(this.recOf(rec));
+    this.screenSent = canon(this.recOf(rec)); this.screenBase = this.recOf(rec);
     let shown = false;
     this.cards.forEach((c) => { if (c.c?.shared && c.follow) { c.follow(rec); shown = true; } });
     if (!shown) {
@@ -342,9 +360,8 @@ export const hub = window.__ninaHub || (window.__ninaHub = {
               port(this.panel).act("shown", words).catch(() => {});
             this.nina = null; this.said = ""; break;
           }
-          case "explanation": // her explanation, ready: on the card her narrate tool opened and in the chat at once, read aloud
-            // by her second voice when the floor is free (or not at all: the screen keeps it)
-            this.cards.forEach((c) => c.explained?.(e.text || ""));
+          case "explanation": // her explanation, ready: in the chat (her core puts it on the card her narrate tool opened), read
+            // aloud by her second voice when the floor is free (or not at all: the screen keeps it)
             if (String(e.text || "").trim()) this.add("nina", e.text.trim());
             break;
           case "prefs": this.prefs = e.prefs; this.emit(); break;

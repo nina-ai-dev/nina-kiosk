@@ -20,7 +20,15 @@ const panel = () => {
   p.screen = (v) => {
     assert.ok(!("rev" in v), "her web screens write the last write, with no revision");
     p.writes++;
-    p.rec = { ...(p.rec || {}), ...v, rev: ++p.rev, at: 1 };
+    const { put, drop, openWas, ...rest } = v; // put and drop: guests by key, against the record as it is (fsttm-live putDrop)
+    if ("openWas" in v && (p.rec?.openGuest || null) !== (openWas || null)) delete rest.openGuest; // another card opened meanwhile
+    const rec = { ...(p.rec || {}), ...rest };
+    delete rec.from; if (v.from) rec.from = v.from;
+    if (put || drop) {
+      rec.guests = { ...(rec.guests || {}), ...(put || {}) };
+      for (const k of drop || []) { delete rec.guests[k]; if (rec.openGuest === k) rec.openGuest = null; }
+    }
+    p.rec = { ...rec, rev: ++p.rev, at: 1 };
     for (const pg of p.pages) pg.followScreen({ ev: "screen", ...p.rec }); // its event can come before its answer
     return Promise.resolve({ ok: true, rev: p.rev });
   };
@@ -99,4 +107,24 @@ test("her core started again (another epoch): its revisions anew, shown though l
 
 test("canon: the same record whatever the order of its keys (her panel's Go sorts them)", () => {
   assert.equal(canon({ b: 1, a: { d: [2, { y: 1, x: 2 }], c: null } }), canon({ a: { c: null, d: [2, { x: 2, y: 1 }] }, b: 1 }));
+});
+
+// Her core puts a tool's card (nina-live guests, step 5b) while a person docks another on a page: the page tells only
+// what it changed (put, drop), so the card her core put a moment before stays, and the page shows it.
+test("a card her core puts while a person changes another on a page: both stay", async () => {
+  const pn = panel(), a = page(pn);
+  pn.screen({ put: { music: { kind: "music" } }, openGuest: "music" }); // her core: the radio's card
+  assert.equal(a.card.followed.at(-1)?.openGuest, "music");
+  a.screen.guests = { music: { kind: "music", min: true } }; a.screen.openGuest = null; // the person docks it
+  a.saveScreen();
+  await sleep(100);
+  pn.screen({ put: { weather: { kind: "info" } }, openGuest: "weather" }); // her core: the weather's card, before the page's write
+  await sleep(600);
+  assert.deepEqual(Object.keys(pn.rec.guests).sort(), ["music", "weather"], "a card was lost");
+  assert.equal(pn.rec.guests.music.min, true, "the person's dock was lost");
+  assert.equal(a.card.followed.at(-1)?.guests?.weather?.kind, "info", "the page does not show her core's card");
+  a.screen.guests = { weather: a.screen.guests.weather }; // the person closes the radio's card: a drop
+  a.saveScreen();
+  await sleep(600);
+  assert.deepEqual(Object.keys(pn.rec.guests), ["weather"]);
 });

@@ -524,6 +524,14 @@ class NinaCard extends HTMLElement {
       else if (!want.min && this.stg.min) this.stageShow();
     }
     const open = rec.openGuest && this.guests[rec.openGuest] ? rec.openGuest : null;
+    if (!rec.from && open && open !== this.openGuest) { // her core opened a tool's card: shown this page's way
+      if (!alone) { // beside her pages: its page shows it (her side page brings it up); a tool with no page of hers: its glyph, its card on a tap
+        const g = this.guests[open], tool = g.tool || { music: "home_music", timers: "home_timers" }[open];
+        if (shell.pageFor?.(tool, g.args || {}) !== false) this.openGuest = open;
+        this.guestDock(); return;
+      }
+      this.openGuest = open; this.guestOpen(open); this.guestDock(); return; // over her face, with its scene
+    }
     if (alone && open !== this.overOpen()) { if (open) this.guestOver(open); else this.guestMin(); }
     this.openGuest = open;
     this.guestDock();
@@ -631,70 +639,16 @@ class NinaCard extends HTMLElement {
     this.sceneEnd = setTimeout(() => box.classList.remove("on"), Math.max(sc.show_seconds, n * sc.frame_seconds + 2) * 1000);
   }
   // ---- guests: the cards over her face in her app (the user's design, 2026-11-28) ----------------
-  // A tool's card opens over her lower half with its scene (scenes.json: its frames once, held on the
-  // last); a card with something running (the radio, a timer) docks to a still tab on the right edge
-  // after 8 s untouched; one with nothing running closes after show_seconds. No animation but the
-  // scene's crossfades when it opens; a tab is a still icon and a word (a timer's: its time left).
-  async guest(e) {
+  // A tool's card is her core's (nina-live guests, the qt-view design step 5b): it puts the card in the record her
+  // screens share and opens it, her explanation on its card too; this page follows the record (follow) and shows the
+  // card its own way: over her lower half with its scene (scenes.json: its frames once, held on the last), or its page
+  // beside her. A card with something running (the radio, a timer) docks to a still tab on the right edge after 8 s
+  // untouched; one with nothing running closes after show_seconds. Of a tool's event only this is left here: the radio's
+  // volume keeps its open card up.
+  guest(e) {
     if (!window.NinaApp && !this.c.guests) return;
-    const shell = window.__ninaShell; // her side page beside her (a desktop, a tablet on its side): it shows the tool, not a card over her face;
-    const beside = shell && !shell.faceStage; // the card is kept (the presenter's), open, for the switch to show it upright
-    this.scenes ||= await fetch(`${ASSETS}scenes/scenes.json`).then((r) => r.json()).catch(() => null);
-    const sc = this.scenes || { tools: {}, frames: {}, frame_seconds: 2.5, show_seconds: 12 };
-    const tablet = { radio: "music", alarm: "timers", timer: "timers" }; // her app's own tools
-    const scene = tablet[e.name] || sc.tools[e.name];
-    if (!scene || scene === "glow" || scene === "air") return; // light and ventilation: Home Assistant's own dashboards, no card of hers (the user, 2026-12-03)
-    const kind = scene === "music" ? "music" : scene === "timers" ? "timers" : "info";
-    const st = e.result?.status || "";
-    if (st === "error" || st === "refused") return; // her words say why; nothing to show
-    if (kind === "info" && scene === "weather" && this.stg?.what === "weather") return; // the graph is up: no card over it
-    this.guests ||= {};
-    if (kind === "music") {
-      // her music rules (home_music: PLAY, SOMETHING, AGAIN, STOP, LOUDER, QUIETER) or the app's old radio tool (action)
-      const verb = String(e.args?.intent || e.args?.action || "").toUpperCase();
-      if (verb === "STOP") { this.guestEnd("music"); return; } // "I turn it off.": the card goes, no new one
-      if (verb === "LOUDER" || verb === "QUIETER" || verb === "VOLUME") { if (this.guests.music) this.guestTouch(); return; }
-      const name = String(e.result?.text || "").replace(/^playing\s+/i, "") || "the radio";
-      this.lastStation = name;
-      this.guests.music = { kind, scene, title: "Music", sub: "ask for a kind of music, a station, or “something”", station: name, at: Date.now() };
-    } else if (kind === "timers") {
-      let end = 0, label = e.args?.label || "";
-      if (e.name === "alarm" && /^\d{1,2}:\d{2}$/.test(e.args?.time || "")) {
-        const [h, m] = e.args.time.split(":").map(Number), d = new Date(); d.setHours(h, m, 0, 0);
-        if (d <= new Date()) d.setDate(d.getDate() + 1); end = +d;
-      } else if (+e.args?.minutes > 0) end = Date.now() + e.args.minutes * 60000;
-      this.guests.timers = { kind, scene, title: e.name === "alarm" ? "Alarm" : "Timer", sub: label || (e.result?.text || ""), end, alarm: e.name === "alarm", at: Date.now() };
-    } else {
-      // each tool's card in a slot of its own (its scene's), docking to its glyph: the breadcrumbs of what was looked at
-      // (the user, 2026-12-02); the weather's with the forecast graph under her words
-      const key = scene;
-      // her narrate tool's result is an instruction to her voice ("say only: Let me look at what I did"), never the card's
-      // words (the Pixel, 2026-12-05: the card kept it, and her screen with it): its card waits for her explanation
-      const asked = e.name === "narrate";
-      this.guests[key] = { kind, scene, title: scene.charAt(0).toUpperCase() + scene.slice(1), sub: asked ? "what I did, and why" : "",
-        text: asked ? "Looking at what I did…" : e.result?.text || "", at: Date.now(), asked,
-        graph: scene === "weather", tool: e.name, args: e.args || {} }; // its tool: the page that shows it beside her
-      if (beside) { // its page shows it beside her; a tool with no page of hers (a web search): its glyph, its card on a tap
-        if (shell.pageFor?.(e.name, e.args || {}) !== false) this.openGuest = key;
-        hub.saveScreen(); this.guestDock(); return;
-      }
-      this.guestOpen(key, sc);
-      return;
-    }
-    if (beside) { // its page shows it beside her; its glyph on the edge, as every other's (the user, 2026-12-18: the radio's was missing)
-      this.guests[kind].tool = e.name; this.guests[kind].args = e.args || {};
-      if (shell.pageFor?.(e.name, e.args || {}) !== false) this.openGuest = kind;
-      hub.saveScreen(); this.guestDock(); return;
-    }
-    this.guestOpen(kind, sc);
-  }
-  // explained: her explanation (the explanation event, as soon as it is ready) on the card her narrate tool opened, when it is still there
-  explained(text) {
-    const g = this.guests?.explain;
-    if (!g?.asked || Date.now() - g.at > 3 * 60 * 1000) return;
-    g.text = text.trim();
-    if (this.openGuest === "explain") { this.guestBody(); this.guestTouch(); }
-    hub.saveScreen?.();
+    const verb = String(e.args?.intent || e.args?.action || "").toUpperCase();
+    if (/^(home_music|radio)$/.test(e.name) && /^(LOUDER|QUIETER|VOLUME)$/.test(verb) && this.guests?.music) this.guestTouch();
   }
   guestOpen(key, sc) {
     const shell = window.__ninaShell, g0 = this.guests?.[key];
