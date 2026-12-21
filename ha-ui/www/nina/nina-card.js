@@ -65,6 +65,17 @@ function writeHint(n) { return `Write to ${n} below.`; }
 // "on", the person's switch since), else the mic alone (nina-controller, 2026-12-17: "Say “Nina”" with Elio here, and
 // with no wake word at all). "Hey" before the name (the user, 2026-12-18): on a phone a bare name loses its start after
 // quiet (the Pixel, call-mode mic: "Nina." woke 0-1 of 4, "Hey Nina." 3 of 4); the word before it takes the loss
+// deafAsleep: her app on a tablet that cannot hear her name itself (her ears asleep are Google's transcription): asleep
+// she does not listen (the user, 2026-12-21, the Fire: "she's still transcribing everything she heard around ... When
+// she sleeps, she doesn't listen. When I put mic off, she going to sleep. When I put mic on, she wake up. When I click
+// on her mic bubble, she wake up."). Her falling asleep switches the mic off; the mic off puts her to sleep, on wakes
+// her; her orb tapped switches the mic on and wakes her. A device that hears her name itself (the Pixel) is unchanged.
+const deaf = { awake: null };
+const deafAsleep = (s) => !!window.NinaApp && Math.min(screen.width, screen.height) >= 600 && !hub.prefs?.wake_word && (!s || s.ears !== "local");
+const deafSlept = (s) => { // her status, from every card (once per change)
+  const was = deaf.awake; deaf.awake = !!s.awake;
+  if (was === true && !s.awake && deafAsleep(s) && window.NinaApp.get("mic")) { window.NinaApp.set("mic", false); setTimeout(() => hub.emit(), 50); }
+};
 function micHint(n, wake) { return wake ? `Say “Hey ${n}”, or tap the mic.` : "Tap the mic."; }
 function wakeHeard(h) { const c = h?.choices?.wake_word; return !!c && (h.prefs?.wake_word ?? c[0] === "on"); }
 const MIC_HINT = /^(Say “.+”, or tap the mic\.|Tap the mic\.)$/;
@@ -319,6 +330,7 @@ class NinaCard extends HTMLElement {
         b.addEventListener("click", async () => {
           const was = window.NinaApp ? window.NinaApp.get(b.dataset.p) : !!hub.prefs?.[b.dataset.p];
           this.toggle(b.dataset.p);
+          if (b.dataset.p === "mic" && deafAsleep()) this.api("/api/do", { action: was ? "sleep" : "wake", arg: "" }).catch(() => {}); // deafAsleep
           if (was) return; // turned off: nothing to open
           // on a Home Assistant dashboard (not her own screen, not opened large already): the mic brings
           // her card up large, the conversation readable while you talk (the user, 2026-11-25)
@@ -337,7 +349,10 @@ class NinaCard extends HTMLElement {
         const orb = this.root.querySelector(".orb");
         orb.style.cursor = "pointer"; orb.title = `Wake ${this.writeTo()}`; // whoever is here (writeWords keeps it so)
         orb.setAttribute("role", "button"); orb.setAttribute("aria-label", orb.title); orb.tabIndex = 0;
-        const wake = () => this.api("/api/do", { action: "wake", arg: "" }).catch(() => this.state("her panel is not reachable"));
+        const wake = () => {
+          if (deafAsleep() && !window.NinaApp.get("mic")) { window.NinaApp.set("mic", true); setTimeout(() => hub.emit(), 50); } // deafAsleep: her ears on to wake
+          return this.api("/api/do", { action: "wake", arg: "" }).catch(() => this.state("her panel is not reachable"));
+        };
         orb.addEventListener("click", wake);
         orb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
       }
@@ -1352,6 +1367,7 @@ class NinaCard extends HTMLElement {
     else { e.removeAttribute("title"); e.removeAttribute("aria-label"); }
   }
   status(s) {
+    deafSlept(s);
     const orb = this.root.querySelector(".orb");
     orb.className = "orb" + (s.awake ? "" : " asleep") + (s.hearing ? " hearing" : "") + (s.speaking ? " speaking" : "");
     if (this.frames) {
