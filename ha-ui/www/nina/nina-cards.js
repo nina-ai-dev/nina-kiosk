@@ -396,7 +396,7 @@ class NinaPhotosCard extends HTMLElement {
       this.root.querySelector(".sub").textContent = `no album "${this.c.album}"`; return;
     }
     for (let i = this.items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.items[i], this.items[j]] = [this.items[j], this.items[i]]; }
-    this.i = -1; this.next();
+    this.i = -1; this.at = null; this.next();
   }
   refresh() { // Google's URLs last an hour: the album again before then, the place kept
     clearTimeout(this.tRefresh);
@@ -426,22 +426,28 @@ class NinaPhotosCard extends HTMLElement {
     if (this.mode !== was) this.onMode?.(this.mode);
     return this.mode;
   }
-  // step: d photos on (-1 the previous): shown now, the interval (in show) again from now
-  step(d) { if (!this.items?.length) return; this.i = (this.i + d - 1 + 2 * this.items.length) % this.items.length; this.next(); }
+  // step: d photos on (-1 the previous) from the one shown: shown when it has loaded, the interval (in show) again from now
+  step(d) { if (!this.items?.length) return; this.next(d); }
   pause(on) { if (this.paused !== on) this.fsm("play"); }
-  async next() {
+  // next: d photos on from the one shown (this.at), as her face's stage steps (nina-card.js stageStep; R10 S4,
+  // 2026-12-23): this.i is the place on its way, this.at the place of the picture shown, set when it has loaded; they
+  // differ while a picture resolves or loads, and a step then goes on from the picture the person sees.
+  async next(d = 1) {
     clearTimeout(this.tm);
     if (!this.isConnected || !this.items?.length) return;
-    this.i = (this.i + 1) % this.items.length;
+    const n = this.items.length;
+    this.i = ((this.at ?? this.i) + d + 2 * n) % n;
+    const want = this.i;
     try {
-      const id = this.items[this.i];
+      const id = this.items[want];
       const r = id.startsWith("/") || id.startsWith("http") ? { url: id } : await this._hass.callWS({ type: "media_source/resolve_media", media_content_id: id });
+      if (this.i !== want) return; // another step since: its picture, not this one
       const [a, b] = this.root.querySelectorAll(".pic");
       const show = a.classList.contains("on") ? b : a, hide = show === a ? b : a;
-      show.onload = () => { show.classList.add("on"); hide.classList.remove("on"); };
+      show.onload = () => { if (this.i !== want) return; show.classList.add("on"); hide.classList.remove("on"); this.at = want; };
       show.src = r.url;
-      this.root.querySelector(".count").textContent = `${this.i + 1} / ${this.items.length}`;
-    } catch (e) { /* this one failed: the next */ }
+      this.root.querySelector(".count").textContent = `${want + 1} / ${n}`;
+    } catch (e) { this.at = null; /* this one failed: the next goes on from it */ }
     if (!this.paused) this.tm = setTimeout(() => this.next(), this.c.interval * 1000);
   }
   getCardSize() { return 6; }
