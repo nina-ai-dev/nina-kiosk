@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const card = readFileSync(new URL("../www/nina/nina-card.js", import.meta.url), "utf8");
-const from = card.indexOf("  async stagePics(urls, why, album) {"), to = card.indexOf("  stageStep(d) {");
+const from = card.indexOf("  async stagePics(urls, why, album) {"), to = card.indexOf("  stageStep(");
 const src = card.slice(from, to).trim().replace(/^async stagePics/, "async function stagePics");
 const stagePics = new Function("ASSETS", "fetch", `return ${src}`)("/nina/", async () => ({ json: async () => ({ frames: { weather: 2, glow: 3, air: 4 } }) }));
 

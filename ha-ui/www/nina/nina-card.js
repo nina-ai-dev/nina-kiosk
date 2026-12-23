@@ -923,19 +923,25 @@ class NinaCard extends HTMLElement {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     const again = !!st.urls; // an album that changed its length: a new order, the place kept in range
     st.order = order; st.urls = order.map((k) => urls[k]);
-    if (again) { st.i = Math.min(st.i, st.urls.length - 1); return; }
-    st.i = -1;
+    if (again) { st.i = Math.min(st.i, st.urls.length - 1); if (st.at != null) st.at = Math.min(st.at, st.urls.length - 1); return; }
+    st.i = -1; st.at = null;
     this.stageStep(1);
   }
-  stageStep(d) { // d photos on, shown now; the next in 10 s while it plays and is not docked
+  // stageStep: d photos on from the one shown now (st.at), shown when it has loaded; the next in 10 s while it plays and is
+  // not docked. st.i is the place on its way, st.at the place of the picture shown: they differ while a picture loads.
+  // From the picture shown, not the place on its way (R10 S4, 2026-12-23: the 10 s step began, its picture still
+  // loading, and ⏭ then ⏮ came back to the picture on its way, not to the one the person saw; a ⏮ while it loads
+  // showed the same picture again). A picture that fails is passed over from its own place.
+  stageStep(d, from) {
     const st = this.stg; if (!st?.urls?.length) return;
     clearTimeout(st.tm);
-    st.i = (st.i + d + st.urls.length) % st.urls.length;
+    st.i = ((from ?? st.at ?? st.i) + d + st.urls.length) % st.urls.length;
+    const want = st.i;
     const [a, b] = this.root.querySelectorAll(".sbody img");
     if (!a) return;
     const show = a.classList.contains("on") ? b : a, hide = show === a ? b : a;
-    show.onload = () => { show.classList.add("on"); hide.classList.remove("on"); };
-    show.onerror = () => { if (this.stg === st && st.playing && !st.min) st.tm = setTimeout(() => this.stageStep(1), 1000); };
+    show.onload = () => { if (st.i !== want) return; show.classList.add("on"); hide.classList.remove("on"); st.at = want; };
+    show.onerror = () => { if (this.stg === st && st.playing && !st.min) st.tm = setTimeout(() => this.stageStep(1, want), 1000); };
     show.src = st.urls[st.i];
     this.root.querySelector(".scount").textContent = `${st.i + 1} / ${st.urls.length}`;
     if (st.playing && !st.min) st.tm = setTimeout(() => this.stageStep(1), 10000);
