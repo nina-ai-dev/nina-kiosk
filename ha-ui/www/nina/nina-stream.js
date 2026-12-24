@@ -7,6 +7,13 @@
 // of her pages opens it; a page of hers in a frame joins that one. It is closed when the page is left, and opened
 // again when the browser brings the page back. Whoever listens late is told what stands (up, the last status): the
 // panel says the status once, when the stream opens. In Home Assistant nothing loads this: the cards are as before.
+//
+// One stream for all her tabs, too (the user, 2026-12-24: six tabs of hers in Chrome held all six connections, and a
+// reload waited a minute for one to free). The tab that holds a lock named after her panel (Web Locks) opens the
+// stream and passes what it hears to the others (a BroadcastChannel of the same name); a tab that comes later asks it
+// what stands. When that tab goes, its lock is free and the next tab waiting for it opens the stream. Where the
+// browser has no Web Locks (a page that is not a secure context: a Pi's screen by its .local name), each tab keeps
+// its own, as before.
 (() => {
   const panel = location.origin, streams = (window.__ninaStreams ||= {});
   if (streams[panel]) return;
@@ -39,20 +46,55 @@
       try { f(kind, data); } catch { members.delete(f); } // a frame that is gone (a listener's own error is not thrown here)
     }
   };
-  let es = null, again = 0;
+  const heard = (kind, data) => { // what this tab is told, from its stream or the tab that leads
+    if (kind === "status") now.status = data;
+    if (kind === "up") now.up = true;
+    if (kind === "down") now.up = false;
+    tell(kind, data);
+  };
+  let es = null, again = 0, bc = null, lead = null; // lead: this tab opens the stream (its lock held); it lets go
+  const pass = (kind, data) => { heard(kind, data); if (lead) bc?.postMessage({ kind, data }); };
   const open = () => {
     clearTimeout(again);
     if (es) return;
     const s = es = new EventSource(`${panel}/api/events`);
     const mine = (f) => (m) => { if (es === s) f(m); }; // nothing of a stream already closed
-    s.addEventListener("ev", mine((m) => tell("ev", m.data)));
-    s.addEventListener("status", mine((m) => { now.status = m.data; tell("status", m.data); }));
-    s.onopen = mine(() => { now.up = true; tell("up"); });
-    s.onerror = mine(() => { close(); tell("down"); again = setTimeout(open, 5000); });
+    s.addEventListener("ev", mine((m) => pass("ev", m.data)));
+    s.addEventListener("status", mine((m) => pass("status", m.data)));
+    s.onopen = mine(() => pass("up"));
+    s.onerror = mine(() => { close(); pass("down"); again = setTimeout(open, 5000); });
   };
   const close = () => { clearTimeout(again); es?.close(); es = null; now.up = false; };
   window.__ninaScreen = { now, join: (f) => { members.add(f); return () => members.delete(f); } };
-  addEventListener("pagehide", close);
-  addEventListener("pageshow", (e) => { if (e.persisted) open(); });
-  open();
+
+  const locks = window.navigator?.locks, Channel = window.BroadcastChannel;
+  if (!locks || typeof Channel !== "function") {
+    addEventListener("pagehide", close);
+    addEventListener("pageshow", (e) => { if (e.persisted) open(); });
+    open();
+    return;
+  }
+  const key = `nina-stream ${panel}`;
+  let leave = null;
+  const join = () => {
+    const ch = bc = new Channel(key), ac = new AbortController();
+    ch.onmessage = ({ data: m }) => {
+      if (bc !== ch || !m) return;
+      if (m.kind === "hello") { // a tab come later: what stands
+        if (lead && now.up) { ch.postMessage({ kind: "up" }); if (now.status !== null) ch.postMessage({ kind: "status", data: now.status }); }
+        return;
+      }
+      if (!lead) heard(m.kind, m.data);
+    };
+    locks.request(key, { signal: ac.signal }, () => new Promise((done) => {
+      if (bc !== ch) return done(); // left while it waited
+      lead = () => { lead = null; close(); done(); };
+      open();
+    })).catch(() => {}); // aborted: the page was left before its turn
+    ch.postMessage({ kind: "hello" });
+    leave = () => { leave = null; ac.abort(); lead?.(); bc = null; ch.close(); now.up = false; };
+  };
+  addEventListener("pagehide", () => leave?.());
+  addEventListener("pageshow", (e) => { if (e.persisted && !leave) join(); });
+  join();
 })();
