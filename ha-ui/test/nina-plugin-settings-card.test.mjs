@@ -50,6 +50,43 @@ test("the card is defined, never shows a secret's value, and saves through plugi
   assert.match(body, /this\.act\("plugin_config", JSON\.stringify\(\{ plugin: name, values: settingsValues\(card\.fields, typed\) \}\)/);
 });
 
+// the class itself, over a document as small as it needs
+function drawn(fields) {
+  class El {
+    constructor(tag) { Object.assign(this, { tag, kids: [], on: {}, dataset: {}, className: "", textContent: "", value: "" }); }
+    append(...k) { this.kids.push(...k); }
+    replaceChildren(...k) { this.kids = k; }
+    addEventListener(n, f) { this.on[n] = f; }
+    get all() { return this.kids.flatMap((k) => [k, ...k.all]); }
+  }
+  const document = { createElement: (t) => new El(t) }, sent = [];
+  const Card = new Function("NinaBase", "document", "pluginTitle", cards.slice(from, to)
+    + cards.slice(to, cards.indexOf('customElements.define("nina-plugin-settings-card"')) + "; return NinaPluginSettingsCard;")(class {}, document, String);
+  const card = new Card(), parts = { ".set": new El("div"), ".row": new El("div"), ".msg": new El("div") };
+  Object.assign(card, { c: { plugin: "feeds" }, root: { querySelector: (q) => parts[q] }, act: async (...a) => { sent.push(a); return {}; } });
+  card.take({ settings: [{ name: "feeds", fields }] });
+  const input = (key) => parts[".set"].all.find((e) => e.dataset.key === key);
+  return { card, input, set: parts[".set"], save: async () => { await parts[".row"].kids[0].on.click(); return JSON.parse(sent.at(-1)[1]).values; } };
+}
+
+test("a field of the kind switch is her switch on its label's line, and Save sends on or off", async () => {
+  const d = drawn([{ key: "bbc", label: "BBC", kind: "switch", value: "on", default: "on" }, { key: "dw", label: "DW", kind: "switch", value: "off", default: "on" },
+    { key: "nyt", label: "NYT", kind: "switch", value: "", default: "on" }, { key: "every", label: "Minutes", kind: "text", value: "15" }]);
+  assert.deepEqual(["bbc", "dw", "nyt"].map((k) => [d.input(k).type, d.input(k).checked]), [["checkbox", true], ["checkbox", false], ["checkbox", true]]);
+  assert.equal(d.set.kids[0].kids[0], d.input("bbc"), "in its label: a tap on the words turns it");
+  assert.equal(d.input("every").type, "text");
+  assert.equal(d.input("every").value, "15");
+  const dw = d.input("dw"); dw.checked = true; dw.on.change();
+  assert.equal(d.card.editing, true, "not redrawn before it is saved");
+  assert.deepEqual(await d.save(), { bbc: "on", dw: "on", nyt: "", every: "15" });  // what was not touched is not kept for him
+});
+
+test("without that kind a field is what it was: its text to type, also when that says on", () => {
+  const d = drawn([{ key: "a", label: "A", kind: "text", value: "on" }, { key: "b", label: "B", value: "off" }]);
+  assert.deepEqual([d.input("a").type, d.input("a").value, d.input("b").type, d.input("b").value], ["text", "on", "text", "off"]);
+  assert.ok(d.set.kids.includes(d.input("a")), "under its label, not in it");
+});
+
 test("the Plugins card says which of two unrelated images she runs above the list, and nothing when there is none", () => {
   const body = cards.slice(cards.indexOf("class NinaPluginsCard"), cards.indexOf("class NinaPluginSettingsCard"));
   assert.match(body, /<div class="note prem" hidden><\/div><h4>Available<\/h4>/);
