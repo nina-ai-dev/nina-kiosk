@@ -167,9 +167,10 @@ class NinaSettingsCard extends NinaBase {
 // more, up to the echo canceller's limit (+12 dB). The distance calibration: stand somewhere, set
 // the bubble until she is comfortable there, Save: the slope is fitted to the points.
 const MAX_GAIN = 12; // fsttm-live audio.MaxGain
+const HOLD = 28; // px to each side of the bubble's edge where a finger takes hold of it; beside that it scrolls the page
 class NinaBubbleCard extends NinaBase {
   get css() {
-    return `.plan { width: 100%; display: block; border-radius: 12px; background: rgba(0,0,0,.35); touch-action: none; cursor: crosshair; }
+    return `.plan { width: 100%; display: block; border-radius: 12px; background: rgba(0,0,0,.35); touch-action: pan-y; cursor: crosshair; }
       .plan .grid { stroke: rgba(255,255,255,.08); stroke-width: .02; }
       .plan .wall { fill: none; stroke: rgba(255,255,255,.35); stroke-width: .05; }
       .plan .edge { fill: none; stroke: #f0a37f; stroke-width: .05; }
@@ -223,8 +224,13 @@ class NinaBubbleCard extends NinaBase {
     const svg = q(".plan");
     const say = (t) => { q(".msg").textContent = t; clearTimeout(this.tm); this.tm = setTimeout(() => (q(".msg").textContent = ""), 4000); };
     const point = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = p.matrixTransform(svg.getScreenCTM().inverse()); return Math.hypot(m.x - nx, m.y - ny); };
+    // a finger moves the bubble by its edge; begun anywhere else on the plan it scrolls the page, which on a low screen is
+    // all plan (the car's, 340 px: a swipe to the next card made her louder). A mouse puts the edge where it is pressed.
+    const held = (e) => Math.abs(point(e) - this.b) * svg.getScreenCTM().a <= HOLD;
     let drag = false;
-    svg.addEventListener("pointerdown", (e) => { drag = true; svg.setPointerCapture(e.pointerId); this.draw(point(e)); });
+    svg.addEventListener("touchstart", (e) => { if (e.touches.length === 1 && held(e.touches[0])) e.preventDefault(); }, { passive: false });
+    svg.addEventListener("pointercancel", () => { if (drag) { drag = false; this.load(); } });
+    svg.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && !held(e)) return; drag = true; svg.setPointerCapture(e.pointerId); this.draw(point(e)); });
     svg.addEventListener("pointermove", (e) => drag && this.draw(point(e)));
     svg.addEventListener("pointerup", async (e) => {
       if (!drag) return; drag = false;
@@ -255,7 +261,7 @@ class NinaBubbleCard extends NinaBase {
   }
   draw(b) {
     const q = (s) => this.root.querySelector(s);
-    b = this.clamp(b);
+    this.b = b = this.clamp(b);
     for (const c of this.root.querySelectorAll(".fill, .edge")) c.setAttribute("r", b);
     for (const a of this.root.querySelectorAll(".ripple animate[attributeName=r]")) a.setAttribute("to", b);
     q(".limit").setAttribute("r", this.max());
