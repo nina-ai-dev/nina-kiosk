@@ -168,6 +168,7 @@ class NinaSettingsCard extends NinaBase {
 // the bubble until she is comfortable there, Save: the slope is fitted to the points.
 const MAX_GAIN = 12; // fsttm-live audio.MaxGain
 const HOLD = 28; // px to each side of the bubble's edge where a finger takes hold of it; beside that it scrolls the page
+const WAVE = 100; // ms from one picture of her waves to the next
 class NinaBubbleCard extends NinaBase {
   get css() {
     return `.plan { width: 100%; display: block; border-radius: 12px; background: rgba(0,0,0,.35); touch-action: pan-y; cursor: crosshair; }
@@ -175,7 +176,7 @@ class NinaBubbleCard extends NinaBase {
       .plan .wall { fill: none; stroke: rgba(255,255,255,.35); stroke-width: .05; }
       .plan .edge { fill: none; stroke: #f0a37f; stroke-width: .05; }
       .plan .limit { fill: none; stroke: rgba(255,255,255,.3); stroke-width: .03; stroke-dasharray: .12 .1; }
-      .plan .ripple { fill: none; stroke: #f0a37f; stroke-width: .04; }
+      .plan canvas { display: block; }
       .plan text { fill: rgba(255,255,255,.7); font: .22px system-ui, sans-serif; }
       .plan .pt { fill: #fff; } .plan .who { fill: #7fc7f0; }
       .read { font-variant-numeric: tabular-nums; }
@@ -199,7 +200,7 @@ class NinaBubbleCard extends NinaBase {
         <g clip-path="url(#room)">
           <circle class="limit" cx="${nx}" cy="${ny}" r="4"/>
           <circle class="fill" cx="${nx}" cy="${ny}" r="1" fill="url(#glow)"/>
-          ${[0, 1, 2].map((i) => `<circle class="ripple" cx="${nx}" cy="${ny}" r="0"><animate attributeName="r" from="0" to="1" dur="3s" begin="${i}s" repeatCount="indefinite"/><animate attributeName="opacity" from=".9" to="0" dur="3s" begin="${i}s" repeatCount="indefinite"/></circle>`).join("")}
+          <foreignObject class="waves"><canvas></canvas></foreignObject>
           <circle class="edge" cx="${nx}" cy="${ny}" r="1"/>
           <g class="pts"></g>
           <circle class="who" cx="-9" cy="${ny}" r=".12"/>
@@ -215,11 +216,10 @@ class NinaBubbleCard extends NinaBase {
       <div class="row"><label>Comfortable at</label><input class="d" type="number" min="0.5" max="12" step="0.1" value="2"> m
         <button class="here save" title="she is comfortable at this distance: the point is kept">Save</button><button class="ghost reset" title="forget the distance points">Reset</button></div>
       <div class="note">Drag the bubble's edge, or − and +: her voice and the music carry to it. To calibrate, stand where you sit, size the bubble until she is comfortable there, then Save. The dashed ring is the echo canceller's limit.</div>`;
-    // the ripples run only while the plan is on screen: SVG's own animations tick every frame wherever the card is
-    // (on a page not shown, in a WebView behind the lock screen): a quarter of the Fire 7's core, 2026-12-11
-    const plan = el.querySelector("svg.plan");
-    plan.pauseAnimations();
-    new IntersectionObserver(([e]) => (e.isIntersecting ? plan.unpauseAnimations() : plan.pauseAnimations())).observe(plan);
+    // her waves run only while the plan is on screen: wherever the card is (on a page not shown, in a WebView behind the
+    // lock screen) they took a quarter of the Fire 7's core, 2026-12-11
+    let beat;
+    new IntersectionObserver(([e]) => { clearInterval(beat); if (e.isIntersecting) beat = setInterval(() => this.waves(), WAVE); }).observe(el.querySelector("svg.plan"));
     const q = (s) => this.root.querySelector(s);
     const svg = q(".plan");
     const say = (t) => { q(".msg").textContent = t; clearTimeout(this.tm); this.tm = setTimeout(() => (q(".msg").textContent = ""), 4000); };
@@ -259,11 +259,30 @@ class NinaBubbleCard extends NinaBase {
     return P.state().then((s) => { this.p = s.prefs || {}; this.draw(this.p.bubble || 1); this.who(); })
       .catch(() => (this.root.querySelector(".r").textContent = "her panel is not reachable"));
   }
+  // Three waves from her to the bubble's edge, 3 s each, a second apart. On a canvas: as circles whose radius is animated
+  // they had the engine lay the drawing out anew for each picture, and what that leaves filled the page's memory, some
+  // 65 MiB a minute (Qt WebEngine in the car, 2026-12-25).
+  waves() {
+    const q = (s) => this.root.querySelector(s), svg = q(".plan"), px = svg.getScreenCTM()?.a;
+    if (!px || document.hidden) return;
+    const place = q(".waves"), canvas = q(".waves canvas"), pen = canvas.getContext("2d");
+    const w = Math.ceil(this.W * px), h = Math.ceil(this.H * px);
+    if (canvas.width !== w || canvas.height !== h) { // in the screen's pixels: 3.5 of the drawing's units would be 4
+      canvas.width = w; canvas.height = h;
+      place.setAttribute("width", w); place.setAttribute("height", h); place.setAttribute("transform", `scale(${1 / px})`);
+    }
+    pen.clearRect(0, 0, w, h);
+    pen.strokeStyle = "#f0a37f"; pen.lineWidth = 0.04 * px;
+    for (const i of [0, 1, 2]) {
+      const gone = (performance.now() / 1000 + 3 - i) / 3 % 1;
+      pen.globalAlpha = 0.9 * (1 - gone);
+      pen.beginPath(); pen.arc(this.at[0] * px, this.at[1] * px, (this.b || 1) * gone * px, 0, 2 * Math.PI); pen.stroke();
+    }
+  }
   draw(b) {
     const q = (s) => this.root.querySelector(s);
     this.b = b = this.clamp(b);
     for (const c of this.root.querySelectorAll(".fill, .edge")) c.setAttribute("r", b);
-    for (const a of this.root.querySelectorAll(".ripple animate[attributeName=r]")) a.setAttribute("to", b);
     q(".limit").setAttribute("r", this.max());
     const g = this.off() + this.slope() * Math.log2(b);
     q(".r").textContent = `${b.toFixed(1)} m · ${g >= 0 ? "+" : ""}${g.toFixed(1)} dB over the minimum · ${this.slope()} dB per doubling · limit ${this.max().toFixed(1)} m`;
