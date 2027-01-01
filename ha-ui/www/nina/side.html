@@ -209,17 +209,23 @@
     P.stream(); // her panel's one stream on this page (shared with the cards: nina-port.js)
     // her plugins in or out (an install, an uninstall, her restart that loads them): this page again with theirs, on the page
     // it was on (the user, 2026-12-03: a plugin's cards appear at once or after her restart, never only after a reload)
+    const again = () => { const u = new URL(location.href); u.searchParams.set("page", cur); location.replace(u.href); };
     const builtWith = Array.isArray(told) ? told.map((p) => p.name).sort().join(",") : null;
     const plugged = (ps) => {
       if (!Array.isArray(ps)) return;
       if (ps.map((p) => p.name).sort().join(",") === builtWith) return;
-      const u = new URL(location.href); u.searchParams.set("page", cur); location.replace(u.href);
+      again();
     };
+    // her Google sign-in made again (another account, or a sign-in the plugins did not follow): this page again, its
+    // plugins' cards asking anew (the user, 2027-01-01: the Office map kept Google's refusal of the earlier sign-in)
+    const signedWith = (st) => { const g = st?.facts?.settings?.setup?.google || {}; return g.signed_in ? String(g.granted || "") : ""; };
+    const builtSigned = signedWith(state);
+    const resigned = (st) => { const s = signedWith(st); if (s && s !== builtSigned) again(); };
     const stream = P.stream();
-    stream.addEventListener("up", () => P.state().then((st) => plugged(st.facts?.settings?.plugins)).catch(() => {}));
+    stream.addEventListener("up", () => P.state().then((st) => { plugged(st.facts?.settings?.plugins); resigned(st); }).catch(() => {}));
     stream.addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
-      if (e.ev === "settings") plugged(e.plugins);
+      if (e.ev === "settings") { plugged(e.plugins); P.state().then(resigned).catch(() => {}); }
       if (e.ev === "tool") { const v = viewOf(e); if (v && pages[v]) go(v); }
       // her screen tool's weather: her Weather page, when this page is beside her (her face shows it when she is alone)
       if (e.ev === "stage" && e.show === "weather" && pages.weather) {
