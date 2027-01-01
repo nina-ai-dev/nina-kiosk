@@ -715,7 +715,9 @@ class NinaCard extends HTMLElement {
   // what the tool did from its own events and calls; touching it keeps it open.
   guestPlugin(g, body) {
     body.replaceChildren();
-    Promise.all((g.modules || []).map((m) => import(m).catch(() => null))).then(() => {
+    // its modules wait for her cards' library (window.Nina: nina-cards.js, as her pages load it: nina-pages.js herPages)
+    import("./nina-cards.js").catch(() => null)
+      .then(() => Promise.all((g.modules || []).map((m) => import(m).catch(() => null)))).then(() => {
       if (this.guests?.[this.openGuest] !== g || !g.tag) return;
       const el = document.createElement(g.tag);
       try { el.setConfig({ ...(g.conf || {}), expanded: true }); } catch { return; }
