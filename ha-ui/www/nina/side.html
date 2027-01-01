@@ -70,7 +70,7 @@
       fetch("scenes/scenes.json").then((r) => r.json()).catch(() => ({ tools: {} })), // which scene each tool is
     ]);
     const told = state.facts?.settings?.plugins; // [{name, title, web, cards}] or undefined (a panel before plugins)
-    const { pages: PAGES, pluginTools } = await herPages(state, q); // her pages and their cards (nina-pages.js: her face card draws the same)
+    const { pages: PAGES, pluginTools, toolCards = {} } = await herPages(state, q); // her pages and their cards (nina-pages.js: her face card draws the same)
     window.__ninaStage.stand(stageOwn(q), location.origin); // her screen tool's videos and photos over this page (F1), its own sources where none is found
     // the cards that draw their own (not her card base): their scene (or "scene/frame") behind them, rounded as the others (the user, 2026-12-05:
     // her narration on Home takes "What Nina did"'s scene; her narration's settings and Home Assistant's card had none)
@@ -191,7 +191,7 @@
     // (scenes.json's tools; her logs by LOGS: the narration is explain's)
     const cardOf = (path, tool) => {
       const sc = scenes.tools?.[tool], els = [...(pages[path]?.querySelectorAll("*") || [])].filter((el) => el.localName.includes("-") && el.c);
-      return els.find((el) => (el.tools || []).includes(tool))
+      return els.find((el) => (el.tools || []).includes(tool) || (toolCards[tool] || []).includes(el.localName))
         || (sc && els.find((el) => (el.c.scene || LOGS[el.localName] || el.sceneName) === sc)) || null;
     };
     // ninaOpenFor: a tool's page brought up as hers, home too, and the card of it there pointed at (scrolled to, lit a

@@ -720,7 +720,7 @@ class NinaCard extends HTMLElement {
       .then(() => Promise.all((g.modules || []).map((m) => import(m).catch(() => null)))).then(() => {
       if (this.guests?.[this.openGuest] !== g || !g.tag) return;
       const el = document.createElement(g.tag);
-      try { el.setConfig({ ...(g.conf || {}), expanded: true }); } catch { return; }
+      try { el.setConfig({ ...(g.conf || {}), expanded: true, guest: true }); } catch { return; }
       el.dataset.template = "";
       for (const ev of ["pointerdown", "keydown", "input"]) el.addEventListener(ev, () => this.guestTouch());
       body.replaceChildren(el);

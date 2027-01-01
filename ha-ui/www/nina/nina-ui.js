@@ -297,6 +297,13 @@ export class Base extends HTMLElement {
       <div class="content"></div></div></ha-card>`);
     const card = this.root.querySelector("ha-card");
     if (this.c?.focus) card.style.setProperty("--focus", this.c.focus);
+    if (this.c?.guest) { // over her face, inside her guest card: its head and scene are the guest's, not drawn twice
+      this.root.querySelector(".head").style.display = "none";
+      this.root.querySelector(".bg").style.display = "none";
+      card.style.background = "transparent"; card.style.boxShadow = "none";
+      this.scene = () => {};
+      return this.root.querySelector(".content");
+    }
     if (this.c?.expanded) card.style.minHeight = "min(70vh, 520px)"; // opened large: large
     if (!this.c?.expanded) { // a single click on its icon: the card large
       const ic = this.root.querySelector(".icon");

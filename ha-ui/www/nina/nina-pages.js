@@ -6,7 +6,7 @@
 //
 //   herPages(state, q)    her elements loaded, then pagesOf
 //   pagesOf(state, q)     her pages [{path, title, icon, cards: [[tag, conf] | ["row", cards] | ["clock"]]}], her plugins'
-//                         modules loaded, and the tools their cards bring up ({pages, pluginTools, logs})
+//                         modules loaded, and the tools their cards bring up ({pages, pluginTools, toolCards, logs})
 //   cardsOf(cards)        a page's cards, its rows opened
 //   sceneOf([tag, conf])  the scene a card shows (her logs: their own)
 //   pageOf(pages, conf, scenes, tool, args)
@@ -107,7 +107,7 @@ export async function pagesOf(state, q = new URLSearchParams()) {
   const CORE_TAIL = LEGACY.filter((p) => ["music", "agenda", "weather", "surprises", "settings"].includes(p.path)); // her music: hers since nina-live 0.5.1; her agenda (2026-12-04)
   const ours = ([tag, conf]) => tag === "nina-domain-card" && ["music", "agenda"].includes(conf?.scene); // a plugin's radio or agenda card (an older plugin's): hers are on Home
   const told = state.facts?.settings?.plugins; // [{name, title, web, cards}] or undefined (a panel before plugins)
-  const pluginTools = {};
+  const pluginTools = {}, toolCards = {}; // toolCards: a plugin tool's cards (their tags), the one side.html points at
   let PAGES = LEGACY;
   if (Array.isArray(told)) {
     const home = { path: "home", title: "Home", icon: "mdi:home-heart", cards: [...CORE_HOME] }, theirs = [], theirSettings = [];
@@ -156,6 +156,8 @@ export async function pagesOf(state, q = new URLSearchParams()) {
       }
       theirs.push(...(c.pages || []).filter((pg) => !herPages.includes(pg.path))); // her own pages, not a plugin's
       Object.assign(pluginTools, c.tools || {});
+      for (const [tool, page] of Object.entries(c.tools || {}))
+        toolCards[tool] = (page === "home" ? c.home || [] : (c.pages || []).find((pg) => pg.path === page)?.cards || []).map(([tag]) => tag);
     }
     // a plugin with settings and no settings card of its own (the kitchen's Mealie and Grocy, the feeds' list): her
     // own card for them, after the plugins' own, tagged with its name like theirs (so its Configure is there too)
@@ -176,7 +178,7 @@ export async function pagesOf(state, q = new URLSearchParams()) {
   // what Nina did at home (the Home Assistant plugin's log) is in her narration card now, its commands between her
   // sentences (the user, 2026-12-02: the same moments, one list): not on Home a second time
   for (const p of PAGES) if (p.path === "home") p.cards = [...p.cards.filter(([t]) => !LOGS[t]), ...p.cards.filter(([t]) => LOGS[t] && t !== "nina-home-log-card")];
-  return { pages: PAGES, pluginTools };
+  return { pages: PAGES, pluginTools, toolCards };
 }
 
 export const cardsOf = (cs) => cs.flatMap((x) => x[0] === "row" ? cardsOf(x[1]) : [x]);
