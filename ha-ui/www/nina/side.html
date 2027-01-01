@@ -200,7 +200,7 @@
     window.ninaOpenFor = (name, args) => {
       const v = window.ninaPageFor(name, args); if (!v) return null;
       const el = cardOf(v, name);
-      if (v === home && !el) return null;
+      if (v === home && !el && !(name in pluginTools)) return null; // a plugin's tool: its Home card shows it beside her (nothing over her face)
       go(v);
       if (el) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); el.classList.add("pointed"); setTimeout(() => el.classList.remove("pointed"), 1800); }
       return v;

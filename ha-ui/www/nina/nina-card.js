@@ -675,7 +675,7 @@ class NinaCard extends HTMLElement {
     const icons = { music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l10-4"/><circle cx="8" cy="14" r="2.5"/><path d="M14 12h4M14 16h4"/></svg>',
       timers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>',
       info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>' };
-    this.root.querySelector(".gicon").innerHTML = icons[g.kind];
+    this.root.querySelector(".gicon").innerHTML = icons[g.kind] || icons.info; // a plugin's card: the info glyph
     this.root.querySelector(".gtitle").textContent = g.title;
     this.root.querySelector(".gsub").textContent = g.sub;
     this.root.querySelector(".gdock").style.display = "";
@@ -693,6 +693,7 @@ class NinaCard extends HTMLElement {
   guestBody() {
     const key = this.openGuest, g = this.guests?.[key], body = this.root.querySelector(".gbody");
     if (!g) return;
+    if (g.kind === "plugin") { this.guestPlugin(g, body); return; }
     this.guestWords(g, body);
     hub.template(key, g).then((t) => {
       if (!t || this.guests?.[this.openGuest] !== g || body.querySelector(`[data-template]`)) return;
@@ -706,6 +707,21 @@ class NinaCard extends HTMLElement {
       // the card in place of the tool's words (its result, raw: the card shows the same, as her pages do); her narrate
       // tool's explanation is her answer, not a tool's: her words, then the card
       if (g.asked) body.append(el); else body.replaceChildren(el);
+    });
+  }
+  // guestPlugin: a plugin tool's card over her face (her core's guest, kind "plugin": its modules, its element and conf,
+  // from its cards.json: nina-live guests). The user, 2027-01-01: "even in the portrait mode all other plugin have to
+  // open their card over the Nina image. This is intrinsic management for their plugins in their card." The card draws
+  // what the tool did from its own events and calls; touching it keeps it open.
+  guestPlugin(g, body) {
+    body.replaceChildren();
+    Promise.all((g.modules || []).map((m) => import(m).catch(() => null))).then(() => {
+      if (this.guests?.[this.openGuest] !== g || !g.tag) return;
+      const el = document.createElement(g.tag);
+      try { el.setConfig({ ...(g.conf || {}), expanded: true }); } catch { return; }
+      el.dataset.template = "";
+      for (const ev of ["pointerdown", "keydown", "input"]) el.addEventListener(ev, () => this.guestTouch());
+      body.replaceChildren(el);
     });
   }
   guestWords(g, body) {
@@ -767,7 +783,7 @@ class NinaCard extends HTMLElement {
     const key = this.openGuest; if (!key) return;
     clearTimeout(this.gIdle); clearInterval(this.gCount);
     const g = this.guests?.[key], graph = !!g?.graph, run = true; // every card docks to its glyph (the user, 2026-12-02)
-    const until = Date.now() + (graph ? 30000 : g?.kind === "info" ? sc.show_seconds * 1000 : 8000); // a graph: half a minute to read it
+    const until = Date.now() + (graph || g?.kind === "plugin" ? 30000 : g?.kind === "info" ? sc.show_seconds * 1000 : 8000); // a graph, a plugin's card (its buttons): half a minute
     const note = this.root.querySelector(".gnote");
     const tick = () => { const s = Math.ceil((until - Date.now()) / 1000); note.textContent = run ? `to the edge in ${s} s · tap to keep it` : ""; };
     tick(); if (run) this.gCount = setInterval(tick, 1000);
