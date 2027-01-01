@@ -226,7 +226,10 @@
     stream.addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
       if (e.ev === "settings") { plugged(e.plugins); P.state().then(resigned).catch(() => {}); }
-      if (e.ev === "tool") { const v = viewOf(e); if (v && pages[v]) go(v); }
+      if (e.ev === "tool") { // a plugin's tool: its card pointed at too (scrolled to, lit), as her shell's ninaOpenFor does
+        if (e.name in pluginTools) window.ninaOpenFor(e.name, e.args);
+        else { const v = viewOf(e); if (v && pages[v]) go(v); }
+      }
       // her screen tool's weather: her Weather page, when this page is beside her (her face shows it when she is alone)
       if (e.ev === "stage" && e.show === "weather" && pages.weather) {
         let face = false; try { face = window.parent !== window && !!window.parent.__ninaShell?.faceStage; } catch { /* another origin */ }
