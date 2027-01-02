@@ -26,3 +26,8 @@ test("each kind in plain words", () => {
   assert.equal(radioWarning({ station: "Radio Swiss Jazz", why: "gave no sound in 8 s" }), "No sound from Radio Swiss Jazz · ⏭ another");
   assert.match(radioWarning({ station: "A very long station name that never seems to end at all", why: "gave no sound" }), /^No sound from .{1,26}… · ⏭ another$/);
 });
+
+test("no internet: said so, with nothing to choose instead", () => {
+  assert.equal(radioWarning({ station: "Radio Paradise", why: "no internet" }), "No internet · the radio plays again when it is back");
+  assert.equal(radioWarning({ station: "Radio Paradise", why: "gave no sound" }), "No sound from Radio Paradise · ⏭ another"); // CONTROL
+});

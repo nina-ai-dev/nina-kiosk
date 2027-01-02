@@ -110,6 +110,9 @@ export function radioWarning(w) {
   let name = String(w.station || "the station").replace(/^[#*\s]+/, "").split(/\s+[-|@:–]\s+|\s*[|@]\s*/)[0].trim();
   if (name.length > 26) name = name.slice(0, 25).trimEnd() + "…";
   const why = String(w.why || "");
+  // no internet: no station plays, and none is to be chosen; the radio plays again by itself when the net is back (a
+  // car's radio, 2 January 2027: "No sound from … · another" sent the person to stations that could not play either)
+  if (/no internet/.test(why)) return "No internet · the radio plays again when it is back";
   const what = /not found/.test(why) ? `${name}: not found`
     : /not reachable/.test(why) ? "The player is not answering"
     : /stalled|stopped|went quiet/.test(why) ? `${name} went silent`
